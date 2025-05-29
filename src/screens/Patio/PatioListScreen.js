@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,82 +6,115 @@ import {
   SafeAreaView,
   FlatList,
   TouchableOpacity,
+  TextInput,
 } from 'react-native';
-import { Colors } from '../../theme/colors';
-import { Metrics } from '../../theme/dimensions';
-import Card from '../../components/common/Card';
-import Button from '../../components/common/Button';
-import { Ionicons } from '@expo/vector-icons';
+import { Colors } from '../../theme/colors'; 
+import { Ionicons } from '@expo/vector-icons'; // Assuming Expo for icons
 
-// Mock data based on Figma
-const mockPatios = [
-  { id: '1', nome: 'Pátio Central', codigo: 'PC-01', localizacao: 'Zona Norte', status: 'Disponível' },
-  { id: '2', nome: 'Pátio Leste', codigo: 'PL-02', localizacao: 'Zona Leste', status: 'Lotado' },
-  { id: '3', nome: 'Pátio Sul', codigo: 'PS-03', localizacao: 'Zona Sul', status: 'Disponível' },
+const Metrics = {
+  spacingSmall: 8,
+  spacingMedium: 16,
+  spacingLarge: 24,
+  cornerRadiusSmall: 4,
+  cornerRadiusMedium: 8,
+  borderWidth: 1,
+};
+
+const mockVTRS = [
+  {
+    id: '1',
+    prefixo: 'VTR-001',
+    status: 'Manutenção',
+    inicio: '21/01/2025',
+    termino: '30/01/2025',
+  },
+  { id: '2', prefixo: 'VTR-002', status: 'Disponível' },
+  { id: '3', prefixo: 'VTR-003', status: 'Em Serviço' },
+  { id: '4', prefixo: 'VTR-004', status: 'Disponível' }
 ];
 
-const PatioItem = ({ item, onDetalhesClick }) => (
-  <Card style={styles.card}>
-    <View style={styles.cardHeader}>
-      <Text style={styles.cardTitle}>{item.nome}</Text>
-      <Text style={styles.cardSubtitle}>{item.codigo}</Text>
+const getStatusColor = (status) => {
+  if (status === 'Manutenção') {
+    return Colors.statusAway;
+  }
+  if (status === 'Disponível') {
+    return Colors.statusAvailable;
+  }
+  if(status === 'Em Serviço')
+  return Colors.statusOnService;
+};
+
+const PatioItem = ({ item }) => (
+  <View style={styles.card}>
+    <View style={styles.cardContent}>
+      <Text style={styles.cardText}><Text style={styles.boldText}>Prefixo:</Text> {item.prefixo}</Text>
+      <Text style={styles.cardText}>
+        <Text style={styles.boldText}>Status:</Text> 
+        <Text style={{ color: getStatusColor(item.status) }}> {item.status}</Text>
+      </Text>
+      {item.status === 'Manutenção' && item.inicio && item.termino && (
+        <Text style={[styles.cardText, styles.dateText]}>
+          início - {item.inicio} término - {item.termino}
+        </Text>
+      )}
     </View>
-    <Text style={styles.cardText}>Localização: {item.localizacao}</Text>
-    <Text style={styles.cardText}>Status: {item.status}</Text>
-    <View style={styles.buttonRow}>
-        <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Edit Patio', item.id)}>
-            <Ionicons name="pencil" size={20} color={Colors.primary} />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Delete Patio', item.id)}>
-            <Ionicons name="trash" size={20} color={Colors.danger} />
-        </TouchableOpacity>
-        <Button
-            title="Detalhes"
-            onPress={() => onDetalhesClick(item.id)}
-            style={styles.detailsButton}
-            textStyle={styles.detailsButtonText}
-            type="primary"
-        />
+    <View style={styles.cardActions}>
+      <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Edit Pelotao', item.id)}>
+        <Ionicons name="pencil" size={24} color={Colors.primary} />
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Delete Pelotao', item.id)}>
+        <Ionicons name="trash" size={24} color={Colors.danger} />
+      </TouchableOpacity>
     </View>
-  </Card>
+  </View>
 );
 
 const PatioListScreen = ({ navigation }) => {
-  const handleAddPatio = () => {
-    console.log('Navigate to CadastrarPatio');
-    // navigation.navigate('CadastrarPatio'); // Uncomment when screen exists
+  const [searchText, setSearchText] = useState('');
+
+  const handleAddPelotao = () => {
+    // navigation.navigate('CadastrarPelotao');
+    console.log('Navigate to Add Patio Screen');
   };
 
-  const handleDetalhes = (id) => {
-    console.log(`Navigate to details for Patio ID: ${id}`);
-    // navigation.navigate('PatioDetail', { patioId: id });
-  };
-
-  const renderItem = ({ item }) => (
-    <PatioItem item={item} onDetalhesClick={handleDetalhes} />
+  // Filter logic based on searchText (simple example)
+  const filteredVTRS = mockVTRS.filter(vtr => 
+    vtr.prefixo.toLowerCase().includes(searchText.toLowerCase())
   );
 
-  React.useLayoutEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <TouchableOpacity onPress={handleAddPatio} style={{ marginRight: Metrics.spacingMedium }}>
-          <Ionicons name="add-circle-outline" size={28} color={Colors.textOnPrimary} />
-        </TouchableOpacity>
-      ),
-    });
-  }, [navigation]);
+  const renderItem = ({ item }) => (
+    <PatioItem item={item} />
+  );
+
+  // Note: The top header (Back arrow, Bell, User, Settings icons) 
+  // is typically handled by the navigation library (e.g., React Navigation).
+  // You would configure this in your navigator setup.
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        {/* Search bar placeholder */}
-        <View style={styles.searchBar}>
+        {/* Add Title */} 
+        <Text style={styles.title}>Escala do Pátio:</Text>
+
+        {/* Search Bar and Add Button */} 
+        <View style={styles.searchContainer}>
+          <View style={styles.searchBar}>
+            <TextInput 
+              style={styles.searchInput}
+              placeholder="Pesquisar prefixo da VTR"
+              placeholderTextColor={Colors.textHint}
+              value={searchText}
+              onChangeText={setSearchText}
+            />
             <Ionicons name="search" size={20} color={Colors.textHint} style={styles.searchIcon} />
-            <Text style={styles.searchText}>Pesquisar nome do Pátio...</Text>
+          </View>
+          <TouchableOpacity style={styles.addButton} onPress={handleAddPelotao}>
+            <Ionicons name="add" size={30} color={Colors.buttonText} />
+          </TouchableOpacity>
         </View>
 
         <FlatList
-          data={mockPatios}
+          data={filteredVTRS} //
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContainer}
@@ -99,69 +132,88 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: Metrics.spacingMedium,
-    paddingTop: Metrics.spacingMedium,
+    paddingTop: Metrics.spacingMedium, // Adjust as needed if header is custom
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: Colors.textPrimary,
+    marginBottom: Metrics.spacingMedium,
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    marginBottom: Metrics.spacingMedium,
+    alignItems: 'center',
+  },
+  searchBar: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.inputBackground,
+    borderRadius: Metrics.cornerRadiusSmall,
+    borderWidth: Metrics.borderWidth,
+    borderColor: Colors.border,
+    paddingHorizontal: Metrics.spacingSmall,
+    height: 45, // Adjust height to match prototype
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: Colors.textPrimary,
+    height: '100%',
+  },
+  searchIcon: {
+    marginLeft: Metrics.spacingSmall,
+  },
+  addButton: {
+    backgroundColor: Colors.buttonBackground,
+    borderRadius: Metrics.cornerRadiusSmall,
+    padding: Metrics.spacingSmall,
+    marginLeft: Metrics.spacingSmall,
+    justifyContent: 'center',
+    alignItems: 'center',
+    height: 45, // Match search bar height
+    width: 45, // Make it square
   },
   listContainer: {
     paddingBottom: Metrics.spacingLarge,
   },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.inputBackground,
-    borderRadius: Metrics.cornerRadiusMedium,
-    paddingHorizontal: Metrics.spacingMedium,
-    paddingVertical: Metrics.spacingSmall + 2,
-    marginBottom: Metrics.spacingMedium,
-  },
-  searchIcon: {
-      marginRight: Metrics.spacingSmall,
-  },
-  searchText: {
-      color: Colors.textHint,
-      fontSize: 14,
-  },
   card: {
+    backgroundColor: Colors.cardBackground,
+    borderRadius: Metrics.cornerRadiusMedium,
+    borderWidth: Metrics.borderWidth,
+    borderColor: Colors.border,
     marginBottom: Metrics.spacingMedium,
-  },
-  cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: Metrics.spacingSmall,
+    padding: Metrics.spacingMedium,
   },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: Colors.textPrimary,
+  cardContent: {
+    flex: 1, // Takes available space
+    marginRight: Metrics.spacingSmall, // Space before actions
   },
-  cardSubtitle: {
-    fontSize: 14,
-    color: Colors.textSecondary,
+  cardActions: {
+    justifyContent: 'space-around', // Distribute icons vertically
+    alignItems: 'center',
   },
   cardText: {
-    fontSize: 14,
+    fontSize: 15,
     color: Colors.textSecondary,
-    marginBottom: Metrics.spacingXSmall,
+    marginBottom: Metrics.spacingSmall / 2,
+    lineHeight: 22, // Improve readability
   },
-  buttonRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    marginTop: Metrics.spacingSmall,
+  boldText: {
+      fontWeight: 'bold',
+      color: Colors.textPrimary,
+  },
+  dateText: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    marginTop: Metrics.spacingSmall / 2,
   },
   iconButton: {
-      padding: Metrics.spacingSmall,
-      marginLeft: Metrics.spacingSmall,
-  },
-  detailsButton: {
-    height: 36,
-    paddingHorizontal: Metrics.spacingMedium,
-    width: 'auto',
-    marginLeft: Metrics.spacingSmall,
-  },
-  detailsButtonText: {
-    fontSize: 12,
+    padding: Metrics.spacingSmall / 2, // Smaller padding around icons
   },
 });
 
 export default PatioListScreen;
-

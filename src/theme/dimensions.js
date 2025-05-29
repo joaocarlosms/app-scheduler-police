@@ -7,10 +7,10 @@ export const Metrics = {
   screenHeight: height,
 
   spacingXSmall: 4,
-  spacingSmall: 8,
+  spacingSmall: 12,
   spacingMedium: 16,
   spacingLarge: 24,
-  spacingXLarge: 32,
+  spacingXLarge: 50,
 
   cornerRadiusSmall: 4,
   cornerRadiusMedium: 8,

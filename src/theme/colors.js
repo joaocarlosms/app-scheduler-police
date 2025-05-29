@@ -6,6 +6,10 @@ export const Colors = {
   success: '#4CAF50', // Verde para botões de confirmação
   danger: '#E53935', // Vermelho para botões de cancelamento
 
+  statusAway: '#E53935',
+  statusAvailable: '#4CAF50',
+  statusOnService: '#e59e31', 
+
   background: '#FFFFFF', // Branco para fundo principal
   surface: '#F5F5F5', // Cinza muito claro para cards e superfícies
   inputBackground: '#EEEEEE', // Cinza claro para fundo de campos

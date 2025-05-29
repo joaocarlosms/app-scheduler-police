@@ -15,17 +15,16 @@ import { Metrics } from '../../theme/dimensions';
 
 const CadastrarPelotaoScreen = ({ navigation }) => {
   const [nome, setNome] = useState('');
-  const [codigo, setCodigo] = useState('');
-  const [responsavel, setResponsavel] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [graduacao, setGraduacao] = useState('');
+  const [loading, setLoading] = useState('');
+  const[status, setStatus] = useState('');
 
   const handleSave = () => {
     setLoading(true);
-    console.log('Saving Pelotao:', { nome, codigo, responsavel });
-    // Simulate API call
+    console.log('Saving Pelotao:', { nome, graduacao, status });
     setTimeout(() => {
       setLoading(false);
-      navigation.goBack(); // Navigate back after saving
+      navigation.goBack();
     }, 1500);
   };
 
@@ -46,20 +45,25 @@ const CadastrarPelotaoScreen = ({ navigation }) => {
             label="Nome"
             value={nome}
             onChangeText={setNome}
-            placeholder="Informe o nome do pelotão"
+            placeholder="Informe o nome do PM"
           />
 
           <StandardTextInput
-            label="Código"
-            value={codigo}
-            onChangeText={setCodigo}
-            placeholder="Informe o código do pelotão"
+            label="Graduacao"
+            value={graduacao}
+            onChangeText={setGraduacao}
+            placeholder="Informe a graduação do PM"
           />
 
+          //COLOCAR UMA LIST OPTIONS PARA SELECIONAR SE ESTA
+          //À DISPOSIÇÃO OU AFASTADO, SE TIVER A DISPOSICAO ADD NORMAL
+          //SE N TIVE ABRE UMA LIST OPTIONS APOS ESSA DE CIMA COM TODOS OS 
+          //AFASTAMENTOS CADASTRADOS, NO QUAL VOCE PODE SELECIONAR A DATA
+          //EM QUE ESSE PM FICARA OFF, ELE FICARA DE FORMA TEMPORARIA.
           <StandardTextInput
-            label="Responsável"
-            value={responsavel}
-            onChangeText={setResponsavel}
+            label="Status"
+            value={status ? "À disposição" : "Ferias"}
+            onChangeText={setStatus}
             placeholder="Informe o nome do responsável"
           />
 

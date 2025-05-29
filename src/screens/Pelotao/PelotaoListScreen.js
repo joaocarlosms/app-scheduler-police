@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,82 +6,116 @@ import {
   SafeAreaView,
   FlatList,
   TouchableOpacity,
+  TextInput,
 } from 'react-native';
-import { Colors } from '../../theme/colors';
-import { Metrics } from '../../theme/dimensions';
-import Card from '../../components/common/Card';
-import Button from '../../components/common/Button'; // Reusing the common button for details
+import { Colors } from '../../theme/colors'; 
 import { Ionicons } from '@expo/vector-icons'; // Assuming Expo for icons
 
-// Mock data based on Figma
+const Metrics = {
+  spacingSmall: 8,
+  spacingMedium: 16,
+  spacingLarge: 24,
+  cornerRadiusSmall: 4,
+  cornerRadiusMedium: 8,
+  borderWidth: 1,
+};
+
 const mockPelotoes = [
-  { id: '1', nome: 'Pelotão Alpha', codigo: 'PM-001', responsavel: 'Cap. Silva', status: 'Ativo' },
-  { id: '2', nome: 'Pelotão Bravo', codigo: 'PM-002', responsavel: 'Ten. Oliveira', status: 'Ativo' },
-  { id: '3', nome: 'Pelotão Charlie', codigo: 'PM-003', responsavel: 'Sgt. Santos', status: 'Inativo' },
+  {
+    id: '1',
+    nome: 'João',
+    graduacao: 'TEN PM',
+    status: 'Férias',
+    inicio: '21/01/2025',
+    termino: '15/02/2025',
+  },
+  { id: '2', nome: 'Otávio', graduacao: 'SGT', status: 'À disposição' },
+  { id: '3', nome: 'Roger', graduacao: 'SD', status: 'À disposição' },
+  { id: '4', nome: 'Roger', graduacao: 'SD', status: 'À disposição' }, // Added another Roger to match prototype
 ];
 
-const PelotaoItem = ({ item, onDetalhesClick }) => (
-  <Card style={styles.card}>
-    <View style={styles.cardHeader}>
-      <Text style={styles.cardTitle}>{item.nome}</Text>
-      <Text style={styles.cardSubtitle}>{item.codigo}</Text>
+const getStatusColor = (status) => {
+  if (status === 'Férias') {
+    return Colors.statusAway;
+  }
+  if (status === 'À disposição') {
+    return Colors.statusAvailable;
+  }
+  return Colors.textSecondary;
+};
+
+const PelotaoItem = ({ item }) => (
+  <View style={styles.card}>
+    <View style={styles.cardContent}>
+      <Text style={styles.cardText}><Text style={styles.boldText}>Nome:</Text> {item.nome}</Text>
+      <Text style={styles.cardText}><Text style={styles.boldText}>Posto/Grad:</Text> {item.graduacao}</Text>
+      <Text style={styles.cardText}>
+        <Text style={styles.boldText}>Status:</Text> 
+        <Text style={{ color: getStatusColor(item.status) }}> {item.status}</Text>
+      </Text>
+      {item.status === 'Férias' && item.inicio && item.termino && (
+        <Text style={[styles.cardText, styles.dateText]}>
+          início - {item.inicio} término - {item.termino}
+        </Text>
+      )}
     </View>
-    <Text style={styles.cardText}>Responsável: {item.responsavel}</Text>
-    <Text style={styles.cardText}>Status: {item.status}</Text>
-    <View style={styles.buttonRow}>
-        <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Edit Pelotao', item.id)}>
-            <Ionicons name="pencil" size={20} color={Colors.primary} />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Delete Pelotao', item.id)}>
-            <Ionicons name="trash" size={20} color={Colors.danger} />
-        </TouchableOpacity>
-        <Button
-            title="Detalhes"
-            onPress={() => onDetalhesClick(item.id)}
-            style={styles.detailsButton}
-            textStyle={styles.detailsButtonText}
-            type="primary" // Or a custom type for smaller buttons
-        />
+    <View style={styles.cardActions}>
+      <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Edit Pelotao', item.id)}>
+        <Ionicons name="pencil" size={24} color={Colors.primary} />
+      </TouchableOpacity>
+      <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Delete Pelotao', item.id)}>
+        <Ionicons name="trash" size={24} color={Colors.danger} />
+      </TouchableOpacity>
     </View>
-  </Card>
+  </View>
 );
 
 const PelotaoListScreen = ({ navigation }) => {
+  const [searchText, setSearchText] = useState('');
+
   const handleAddPelotao = () => {
-    navigation.navigate('CadastrarPelotao');
+    // navigation.navigate('CadastrarPelotao');
+    console.log('Navigate to Add Pelotao Screen');
   };
 
-  const handleDetalhes = (id) => {
-    console.log(`Navigate to details for Pelotao ID: ${id}`);
-    // navigation.navigate('PelotaoDetail', { pelotaoId: id });
-  };
-
-  const renderItem = ({ item }) => (
-    <PelotaoItem item={item} onDetalhesClick={handleDetalhes} />
+  // Filter logic based on searchText (simple example)
+  const filteredPelotoes = mockPelotoes.filter(pm => 
+    pm.nome.toLowerCase().includes(searchText.toLowerCase())
   );
 
-  // Configure header options in AppNavigator to add the '+' button
-  React.useLayoutEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <TouchableOpacity onPress={handleAddPelotao} style={{ marginRight: Metrics.spacingMedium }}>
-          <Ionicons name="add-circle-outline" size={28} color={Colors.textOnPrimary} />
-        </TouchableOpacity>
-      ),
-    });
-  }, [navigation]);
+  const renderItem = ({ item }) => (
+    <PelotaoItem item={item} />
+  );
+
+  // Note: The top header (Back arrow, Bell, User, Settings icons) 
+  // is typically handled by the navigation library (e.g., React Navigation).
+  // You would configure this in your navigator setup.
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        {/* Search bar placeholder */}
-        <View style={styles.searchBar}>
+        {/* Add Title */} 
+        <Text style={styles.title}>Escala de PMs:</Text>
+
+        {/* Search Bar and Add Button */} 
+        <View style={styles.searchContainer}>
+          <View style={styles.searchBar}>
+            <TextInput 
+              style={styles.searchInput}
+              placeholder="Pesquisar nome do PM"
+              placeholderTextColor={Colors.textHint}
+              value={searchText}
+              onChangeText={setSearchText}
+            />
             <Ionicons name="search" size={20} color={Colors.textHint} style={styles.searchIcon} />
-            <Text style={styles.searchText}>Pesquisar nome do PM...</Text>
+          </View>
+          <TouchableOpacity style={styles.addButton} onPress={handleAddPelotao}>
+            <Ionicons name="add" size={30} color={Colors.buttonText} />
+          </TouchableOpacity>
         </View>
 
         <FlatList
-          data={mockPelotoes}
+          data={filteredPelotoes} // Use filtered data
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContainer}
@@ -98,70 +132,89 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
-    paddingHorizontal: Metrics.spacingMedium, // Adjusted padding
-    paddingTop: Metrics.spacingMedium,
+    paddingHorizontal: Metrics.spacingMedium,
+    paddingTop: Metrics.spacingMedium, // Adjust as needed if header is custom
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: Colors.textPrimary,
+    marginBottom: Metrics.spacingMedium,
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    marginBottom: Metrics.spacingMedium,
+    alignItems: 'center',
+  },
+  searchBar: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.inputBackground,
+    borderRadius: Metrics.cornerRadiusSmall,
+    borderWidth: Metrics.borderWidth,
+    borderColor: Colors.border,
+    paddingHorizontal: Metrics.spacingSmall,
+    height: 45, // Adjust height to match prototype
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: Colors.textPrimary,
+    height: '100%',
+  },
+  searchIcon: {
+    marginLeft: Metrics.spacingSmall,
+  },
+  addButton: {
+    backgroundColor: Colors.buttonBackground,
+    borderRadius: Metrics.cornerRadiusSmall,
+    padding: Metrics.spacingSmall,
+    marginLeft: Metrics.spacingSmall,
+    justifyContent: 'center',
+    alignItems: 'center',
+    height: 45, // Match search bar height
+    width: 45, // Make it square
   },
   listContainer: {
     paddingBottom: Metrics.spacingLarge,
   },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.inputBackground,
-    borderRadius: Metrics.cornerRadiusMedium,
-    paddingHorizontal: Metrics.spacingMedium,
-    paddingVertical: Metrics.spacingSmall + 2,
-    marginBottom: Metrics.spacingMedium,
-  },
-  searchIcon: {
-      marginRight: Metrics.spacingSmall,
-  },
-  searchText: {
-      color: Colors.textHint,
-      fontSize: 14,
-  },
   card: {
+    backgroundColor: Colors.cardBackground,
+    borderRadius: Metrics.cornerRadiusMedium,
+    borderWidth: Metrics.borderWidth,
+    borderColor: Colors.border,
     marginBottom: Metrics.spacingMedium,
-  },
-  cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: Metrics.spacingSmall,
+    padding: Metrics.spacingMedium,
   },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: Colors.textPrimary,
+  cardContent: {
+    flex: 1, // Takes available space
+    marginRight: Metrics.spacingSmall, // Space before actions
   },
-  cardSubtitle: {
-    fontSize: 14,
-    color: Colors.textSecondary,
+  cardActions: {
+    justifyContent: 'space-around', // Distribute icons vertically
+    alignItems: 'center',
   },
   cardText: {
-    fontSize: 14,
+    fontSize: 15,
     color: Colors.textSecondary,
-    marginBottom: Metrics.spacingXSmall,
+    marginBottom: Metrics.spacingSmall / 2,
+    lineHeight: 22, // Improve readability
   },
-  buttonRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    marginTop: Metrics.spacingSmall,
+  boldText: {
+      fontWeight: 'bold',
+      color: Colors.textPrimary,
+  },
+  dateText: {
+    fontSize: 13,
+    color: Colors.textSecondary,
+    marginTop: Metrics.spacingSmall / 2,
   },
   iconButton: {
-      padding: Metrics.spacingSmall,
-      marginLeft: Metrics.spacingSmall,
-  },
-  detailsButton: {
-    height: 36, // Smaller button
-    paddingHorizontal: Metrics.spacingMedium,
-    width: 'auto', // Adjust width automatically
-    marginLeft: Metrics.spacingSmall,
-  },
-  detailsButtonText: {
-    fontSize: 12,
+    padding: Metrics.spacingSmall / 2, // Smaller padding around icons
   },
 });
 
 export default PelotaoListScreen;
-
