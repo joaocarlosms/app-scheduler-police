@@ -14,9 +14,7 @@ import Button from '../../components/common/Button';
 import StandardTextInput from '../../components/common/TextInput';
 import { Colors } from '../../theme/colors';
 import { Metrics } from '../../theme/dimensions';
-
-// Placeholder for navigation hook
-// import { useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 
 const LoginScreen = ({ navigation }) => { // Receive navigation prop
   const [username, setUsername] = useState('');
@@ -24,7 +22,7 @@ const LoginScreen = ({ navigation }) => { // Receive navigation prop
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // const navigation = useNavigation(); // Use hook if not passed as prop
+// const navigation = useNavigation(); // Use hook if not passed as prop
 
   const handleLogin = () => {
     setError('');
@@ -59,7 +57,7 @@ const LoginScreen = ({ navigation }) => { // Receive navigation prop
         <ScrollView contentContainerStyle={styles.scrollContainer}>
           {/* Logo Placeholder */}
           <Image
-            // source={require('../../../assets/images/logo.png')} // Add actual logo later
+            source={require('/home/jc/Documents/react_native_app/assets/images/LogoScreen.png')} 
             style={styles.logo}
             resizeMode="contain"
           />
