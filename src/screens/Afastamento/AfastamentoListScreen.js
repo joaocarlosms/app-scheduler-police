@@ -15,35 +15,18 @@ import { Ionicons } from '@expo/vector-icons';
 
 // Mock data based on Figma
 const mockAfastamentos = [
-  { id: '1', nome: 'Sgt. Pereira', motivo: 'Férias', dataInicio: '01/06/2025', dataTermino: '30/06/2025', status: 'Aprovado' },
-  { id: '2', nome: 'Cb. Almeida', motivo: 'Licença Médica', dataInicio: '15/05/2025', dataTermino: '30/05/2025', status: 'Aprovado' },
-  { id: '3', nome: 'Ten. Rodrigues', motivo: 'Curso', dataInicio: '10/07/2025', dataTermino: '20/07/2025', status: 'Pendente' },
-  { id: '4', nome: 'Sd. Ferreira', motivo: 'Licença Paternidade', dataInicio: '05/06/2025', dataTermino: '25/06/2025', status: 'Aprovado' },
+  { id: '1', nome: 'Férias' },
+  { id: '2', nome: 'Licença Médica' },
+  { id: '3', nome: 'Curso' },
+  { id: '4', nome: 'Licença Paternidade' },
 ];
-
-const getStatusColor = (status) => {
-  switch (status) {
-    case 'Aprovado':
-      return Colors.success;
-    case 'Pendente':
-      return Colors.primary;
-    case 'Negado':
-      return Colors.danger;
-    default:
-      return Colors.textSecondary;
-  }
-};
 
 const AfastamentoItem = ({ item, onDetalhesClick }) => (
   <Card style={styles.card}>
-    <View style={styles.cardHeader}>
-      <Text style={styles.cardTitle}>{item.nome}</Text>
-      <Text style={[styles.statusText, { color: getStatusColor(item.status) }]}>
-        {item.status}
-      </Text>
-    </View>
-    <Text style={styles.cardText}>Motivo: {item.motivo}</Text>
-    <Text style={styles.cardText}>Período: {item.dataInicio} a {item.dataTermino}</Text>
+    <View style={styles.cardContent}>
+      <Text style={styles.cardTitle}><Text></Text>Nome: </Text>
+      <Text>{item.nome}</Text>
+    </View> 
     <View style={styles.buttonRow}>
         <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Edit Afastamento', item.id)}>
             <Ionicons name="pencil" size={20} color={Colors.primary} />
@@ -77,15 +60,15 @@ const AfastamentoListScreen = ({ navigation }) => {
     <AfastamentoItem item={item} onDetalhesClick={handleDetalhes} />
   );
 
-  React.useLayoutEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <TouchableOpacity onPress={handleAddAfastamento} style={{ marginRight: Metrics.spacingMedium }}>
-          <Ionicons name="add-circle-outline" size={28} color={Colors.textOnPrimary} />
-        </TouchableOpacity>
-      ),
-    });
-  }, [navigation]);
+  // React.useLayoutEffect(() => {
+  //   navigation.setOptions({
+  //     headerRight: () => (
+  //       <TouchableOpacity onPress={handleAddAfastamento} style={{ marginRight: Metrics.spacingMedium }}>
+  //         <Ionicons name="add-circle-outline" size={28} color={Colors.textOnPrimary} />
+  //       </TouchableOpacity>
+  //     ),
+  //   });
+  // }, [navigation]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -93,7 +76,7 @@ const AfastamentoListScreen = ({ navigation }) => {
         {/* Search bar placeholder */}
         <View style={styles.searchBar}>
             <Ionicons name="search" size={20} color={Colors.textHint} style={styles.searchIcon} />
-            <Text style={styles.searchText}>Pesquisar nome...</Text>
+            <Text style={styles.searchText}>Pesquisar nome do afastamento</Text>
         </View>
 
         <FlatList
@@ -138,6 +121,10 @@ const styles = StyleSheet.create({
   },
   card: {
     marginBottom: Metrics.spacingMedium,
+  },
+  cardContent: {
+    flex: 1, // Takes available space
+    marginRight: Metrics.spacingSmall, // Space before actions
   },
   cardHeader: {
     flexDirection: 'row',
