@@ -47,7 +47,7 @@ const HomeScreen = ({ navigation }) => { // Receive navigation prop
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>GERENCIAMENTO ESCALA DE SERVIÇO PM-SP</Text>
+        <Text style={styles.title}>GERENCIAMENTO ESCALA DE SERVIÇO</Text>
 
         {menuItems.map((item, index) => (
           <Button
