@@ -7,26 +7,23 @@ import PreencherEscalaScreen from '../screens/Escala/PreencherEscalaScreen';
 import PelotaoListScreen from '../screens/Pelotao/PelotaoListScreen';
 import CadastrarPelotaoScreen from '../screens/Pelotao/CadastrarPelotaoScreen';
 import PatioListScreen from '../screens/Patio/PatioListScreen';
-import CadastrarPatioScreen from '../screens/Patio/CadastrarPatioScreen'; // Placeholder
-import ViaturaListScreen from '../screens/Viatura/ViaturaListScreen';
-import CadastrarViaturaScreen from '../screens/Viatura/CadastrarViaturaScreen'; // Placeholder
+import CadastrarPatioScreen from '../screens/Patio/CadastrarPatioScreen';
+// import CadastrarViaturaScreen from '../screens/Viatura/CadastrarViaturaScreen';
 import MissaoListScreen from '../screens/Missao/MissaoListScreen';
-import CadastrarMissaoScreen from '../screens/Missao/CadastrarMissaoScreen'; // Placeholder
+import CadastrarMissaoScreen from '../screens/Missao/CadastrarMissaoScreen';
 import AfastamentoListScreen from '../screens/Afastamento/AfastamentoListScreen';
-import CadastrarAfastamentoScreen from '../screens/Afastamento/CadastrarAfastamentoScreen'; // Placeholder
+import CadastrarAfastamentoScreen from '../screens/Afastamento/CadastrarAfastamentoScreen';
+import EscalaServicoScreen from '../screens/EscalaServico/EscalaServicoScreen';
 
 import { Colors } from '../theme/colors';
 
 const Stack = createStackNavigator();
 
-// Placeholder for Auth state logic
-const isAuthenticated = false; // Replace with actual auth state logic later
-
 const AppNavigator = () => {
   return (
     <NavigationContainer>
       <Stack.Navigator
-        initialRouteName={isAuthenticated ? "Home" : "Login"}
+        initialRouteName="Login"
         screenOptions={{
           headerStyle: {
             backgroundColor: Colors.primaryDark,
@@ -38,73 +35,76 @@ const AppNavigator = () => {
           headerBackTitleVisible: false,
         }}
       >
-        {isAuthenticated ? (
-          <>
-            <Stack.Screen 
-              name="Home" 
-              component={HomeScreen} 
-              options={{ title: 'Início' }} 
-            />
-            <Stack.Screen 
-              name="PreencherEscala" 
-              component={PreencherEscalaScreen} 
-              options={{ title: 'Preencher Escala' }} 
-            />
-            <Stack.Screen 
-              name="PelotaoList" 
-              component={PelotaoListScreen} 
-              options={{ title: 'Pelotões' }} 
-            />
-            <Stack.Screen 
-              name="CadastrarPelotao" 
-              component={CadastrarPelotaoScreen} 
-              options={{ title: 'Cadastrar Pelotão' }} 
-            />
-            <Stack.Screen 
-              name="PatioList"
-              component={PatioListScreen} 
-              options={{ title: 'Pátios' }}
-            />
-            <Stack.Screen 
-              name="CadastrarPatio"
-              component={CadastrarPatioScreen} 
-              options={{ title: 'Cadastrar Pátio' }} 
-            />
-            <Stack.Screen 
-              name="ViaturaList" 
-              component={ViaturaListScreen} 
-              options={{ title: 'Viaturas' }} 
-            />
-            <Stack.Screen 
-              name="CadastrarViatura" 
-              component={CadastrarViaturaScreen} 
-              options={{ title: 'Cadastrar Viatura' }} 
-            />
-            <Stack.Screen 
-              name="MissaoList" 
-              component={MissaoListScreen} 
-              options={{ title: 'Missões' }} 
-            />
-            <Stack.Screen 
-              name="CadastrarMissao" 
-              component={CadastrarMissaoScreen} 
-              options={{ title: 'Cadastrar Missão' }} 
-            />
-            <Stack.Screen 
-              name="AfastamentoList" 
-              component={AfastamentoListScreen} 
-              options={{ title: 'Afastamentos' }} 
-            />
-            <Stack.Screen 
-              name="CadastrarAfastamento" 
-              component={CadastrarAfastamentoScreen} 
-              options={{ title: 'Cadastrar Afastamento' }} 
-            />
-          </>
-        ) : (
-          <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
-          // Add ForgotPasswordScreen etc. here if needed
-        )}
+        <Stack.Screen 
+          name="Login" 
+          component={LoginScreen} 
+          options={{ headerShown: false }} 
+        />
+        <Stack.Screen 
+          name="Home" 
+          component={HomeScreen} 
+          options={{ title: 'Início' }} 
+        />
+        <Stack.Screen 
+          name="PreencherEscala" 
+          component={PreencherEscalaScreen} 
+          options={{ title: 'Preencher Escala' }} 
+        />
+        <Stack.Screen 
+          name="EscalaServico" 
+          component={EscalaServicoScreen} 
+          options={{ title: 'Escala de Serviço' }} 
+        />
+        <Stack.Screen 
+          name="PelotaoList" 
+          component={PelotaoListScreen} 
+          options={{ title: 'Pelotões' }} 
+        />
+        <Stack.Screen 
+          name="CadastrarPelotao" 
+          component={CadastrarPelotaoScreen} 
+          options={{ title: 'Cadastrar Pelotão' }} 
+        />
+        <Stack.Screen 
+          name="PatioList"
+          component={PatioListScreen} 
+          options={{ title: 'Pátios' }}
+        />
+        <Stack.Screen 
+          name="CadastrarPatio"
+          component={CadastrarPatioScreen} 
+          options={{ title: 'Cadastrar Pátio' }} 
+        />
+        {/* <Stack.Screen 
+          name="ViaturaList" 
+          component={ViaturaListScreen} 
+          options={{ title: 'Viaturas' }} 
+        />
+        <Stack.Screen 
+          name="CadastrarViatura" 
+          component={CadastrarViaturaScreen} 
+          options={{ title: 'Cadastrar Viatura' }} 
+        /> */}
+        <Stack.Screen 
+          name="MissaoList" 
+          component={MissaoListScreen} 
+          options={{ title: 'Missões' }} 
+        />
+        <Stack.Screen 
+          name="CadastrarMissao" 
+          component={CadastrarMissaoScreen} 
+          options={{ title: 'Cadastrar Missão' }} 
+        />
+        <Stack.Screen 
+          name="AfastamentoList" 
+          component={AfastamentoListScreen} 
+          options={{ title: 'Afastamentos' }} 
+        />
+        <Stack.Screen 
+          name="CadastrarAfastamento" 
+          component={CadastrarAfastamentoScreen} 
+          options={{ title: 'Cadastrar Afastamento' }} 
+        />
       </Stack.Navigator>
     </NavigationContainer>
   );

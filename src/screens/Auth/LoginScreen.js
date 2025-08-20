@@ -35,7 +35,7 @@ const LoginScreen = ({ navigation }) => { // Receive navigation prop
         // This navigation won't work until Home is part of an authenticated stack
         // We'll adjust AppNavigator later to handle auth state properly
         console.log('Login successful, navigating to Home...');
-        // navigation.replace('Home'); // Use replace to prevent going back to Login
+        navigation.replace('Home'); // Use replace to prevent going back to Login
       } else {
         setError('Usuário ou senha inválidos.');
       }
@@ -57,7 +57,7 @@ const LoginScreen = ({ navigation }) => { // Receive navigation prop
         <ScrollView contentContainerStyle={styles.scrollContainer}>
           {/* Logo Placeholder */}
           <Image
-            source={require('/home/jc/Documents/react_native_app/assets/images/LogoScreen.png')} 
+            source={require('/home/jc/Documents/app-scheduler-police/assets/images/LogoScreen.png')} 
             style={styles.logo}
             resizeMode="contain"
           />

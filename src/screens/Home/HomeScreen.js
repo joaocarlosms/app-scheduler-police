@@ -13,12 +13,24 @@ import { Metrics } from '../../theme/dimensions';
 // Placeholder for navigation hook
 // import { useNavigation } from '@react-navigation/native';
 
-const HomeScreen = ({ navigation }) => { // Receive navigation prop
-  // const navigation = useNavigation(); // Use hook if not passed as prop
+const HomeScreen = ({ navigation }) => {
+  // Configuração do header com botão de logout
+  React.useEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <Button
+          title="Sair"
+          onPress={handleLogout}
+          type="clear"
+          style={{ marginRight: 10 }}
+        />
+      ),
+    });
+  }, [navigation]);
 
   const menuItems = [
     { title: 'CRIAR ESCALA DE SERVIÇO', screen: 'PreencherEscala' },
-    { title: 'VISUALIZAR ESCALAS', screen: 'EscalaList' }, // Assuming EscalaListScreen exists
+    { title: 'VISUALIZAR ESCALAS', screen: 'EscalaServico' },
     { title: 'GERENCIAR PELOTÕES', screen: 'PelotaoList' },
     { title: 'GERENCIAR PÁTIOS', screen: 'PatioList' },
     { title: 'GERENCIAR VTRS', screen: 'ViaturaList' },
@@ -28,17 +40,21 @@ const HomeScreen = ({ navigation }) => { // Receive navigation prop
 
   const handleNavigation = (screen) => {
     console.log(`Navigating to ${screen}...`);
-    if (screen) {
-      navigation.navigate(screen);
-    } else {
+    if (!screen) {
       console.warn('Screen name is missing for this button.');
+      return;
+    }
+    
+    try {
+      navigation.navigate(screen);
+    } catch (error) {
+      console.error(`Error navigating to ${screen}:`, error);
     }
   };
 
   const handleLogout = () => {
     console.log('Logout pressed');
-    // In a real app, clear auth state and navigate to Login
-    // navigation.replace('Login');
+    navigation.replace('Login');
   };
 
   // Add header configuration directly in AppNavigator for now

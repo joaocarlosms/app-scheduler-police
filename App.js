@@ -1,14 +1,12 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
-import EscalaServicoScreen from './src/screens/EscalaServico/EscalaServicoScreen';
-// import AppNavigator  from './src/navigation/AppNavigator'
-
+import { StyleSheet } from 'react-native';
+import AppNavigator from './src/navigation/AppNavigator';
 
 export default function App() {
   return (
     <>
-      <StatusBar style='auto' />
-      <EscalaServicoScreen/>
+      <StatusBar style="auto" />
+      <AppNavigator />
     </>
   );
 }
