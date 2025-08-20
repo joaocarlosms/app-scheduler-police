@@ -11,7 +11,7 @@ import {
   TextInput,
   Modal,
 } from 'react-native';
-import PMTaskAssignmentModal from '../../components/PMTask/PMTaskAssignmentModal';
+import PMTaskAssignmentCard from '../../components/PMTask/PMTaskAssignmentCard';
 
 // Componente DatePicker customizado
 const CustomDatePicker = ({ value, onDateChange, visible, onClose }) => {
@@ -162,9 +162,6 @@ const PreencherEscalaScreen = ({ navigation }) => {
   const [pmsSelecionados, setPmsSelecionados] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // Estados para o modal de tarefas - MOVIDOS PARA DENTRO DO COMPONENTE
-  const [showTaskModal, setShowTaskModal] = useState(false);
-  const [selectedPMForTask, setSelectedPMForTask] = useState(null);
   const [pmAssignments, setPmAssignments] = useState({});
 
   // Lista de PMs disponíveis
@@ -177,11 +174,7 @@ const PreencherEscalaScreen = ({ navigation }) => {
     { id: '6', nome: 'SD - Test3', posto: 'SD', nome_completo: 'Test3' },
   ];
 
-  // Função para abrir o modal de tarefas - MOVIDA PARA DENTRO DO COMPONENTE
-  const openTaskModal = (pm) => {
-    setSelectedPMForTask(pm);
-    setShowTaskModal(true);
-  };
+  // Função para salvar as atribuições dos PMs
 
   // Função para salvar as atribuições - MOVIDA PARA DENTRO DO COMPONENTE
   const handleSaveAssignment = (pmId, assignment) => {
@@ -203,18 +196,23 @@ const PreencherEscalaScreen = ({ navigation }) => {
   };
 
   const handleSave = () => {
-    setLoading(true);
-    console.log('Saving Escala:', { 
-      data, 
-      instrucao, 
-      uniformePelotao, 
+    // Verificar se todos os PMs selecionados têm atribuições
+    const pmsSemAtribuicao = pmsSelecionados.filter(pm => !pmAssignments[pm.id]);
+    
+    if (pmsSemAtribuicao.length > 0) {
+      alert('Todos os PMs selecionados precisam ter suas tarefas atribuídas antes de continuar.');
+      return;
+    }
+
+    const escalaData = {
+      data,
+      instrucao,
+      uniformePelotao,
       pmsSelecionados,
-      pmAssignments // Incluindo as atribuições
-    });
-    setTimeout(() => {
-      setLoading(false);
-      navigation.goBack();
-    }, 1500);
+      pmAssignments
+    };
+
+    navigation.navigate('PreviewEscala', { escalaData });
   };
 
   const handleCancel = () => {
@@ -297,7 +295,7 @@ const PreencherEscalaScreen = ({ navigation }) => {
           <Text style={styles.sectionTitle}>Selecionar os PMs para cada tarefa:</Text>
           <View style={styles.pmsContainer}>
             {pmsDisponiveis.map((pm) => (
-              <View key={pm.id} style={styles.pmItemWrapper}>
+              <View key={pm.id}>
                 <TouchableOpacity
                   style={[
                     styles.pmItem,
@@ -313,14 +311,12 @@ const PreencherEscalaScreen = ({ navigation }) => {
                   </Text>
                 </TouchableOpacity>
                 
-                {/* Botão de configuração aparece apenas para PMs selecionados */}
                 {pmsSelecionados.find(p => p.id === pm.id) && (
-                  <TouchableOpacity
-                    style={styles.configButton}
-                    onPress={() => openTaskModal(pm)}
-                  >
-                    <Text style={styles.configButtonText}>⚙️</Text>
-                  </TouchableOpacity>
+                  <PMTaskAssignmentCard
+                    pm={pm}
+                    onSave={handleSaveAssignment}
+                    currentAssignment={pmAssignments[pm.id]}
+                  />
                 )}
               </View>
             ))}
@@ -348,14 +344,7 @@ const PreencherEscalaScreen = ({ navigation }) => {
           </View>
         </ScrollView>
 
-        {/* Modal de Atribuição de Tarefas */}
-        <PMTaskAssignmentModal
-          visible={showTaskModal}
-          onClose={() => setShowTaskModal(false)}
-          selectedPM={selectedPMForTask}
-          onSave={handleSaveAssignment}
-          currentAssignment={selectedPMForTask ? pmAssignments[selectedPMForTask.id] : null}
-        />
+
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

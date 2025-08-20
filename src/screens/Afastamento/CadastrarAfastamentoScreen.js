@@ -9,43 +9,68 @@ import {
   Platform,
   TouchableOpacity, // Import TouchableOpacity
 } from 'react-native';
+import { Picker } from '@react-native-picker/picker';
 import Button from '../../components/common/Button';
 import StandardTextInput from '../../components/common/TextInput';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { Colors } from '../../theme/colors';
+import { Metrics } from '../../theme/dimensions';
 
-const Colors = {
-  background: '#F5F5F5',
-  textPrimary: '#333333',
-  textSecondary: '#555555',
-  textHint: '#888888',
-  border: '#CCCCCC',
-  primary: '#007AFF', // Example primary color
-  danger: '#FF3B30',
-  success: '#34C759',
-  inputBackground: '#FFFFFF',
-};
+const CadastrarAfastamentoScreen = ({ navigation, route = {} }) => {
+  const afastamentoData = route.params?.afastamentoData;
 
-const Metrics = {
-  spacingSmall: 8,
-  spacingMedium: 16,
-  spacingLarge: 24,
-  cornerRadiusSmall: 4,
-  borderWidth: 1,
-};
+  const [policial, setPolicial] = useState(afastamentoData?.policial || '');
+  const [tipo, setTipo] = useState(afastamentoData?.tipo || '');
+  const [motivo, setMotivo] = useState(afastamentoData?.motivo || '');
+  const [dataInicio, setDataInicio] = useState(
+    afastamentoData?.inicio ? new Date(afastamentoData.inicio) : new Date()
+  );
+  const [dataTermino, setDataTermino] = useState(
+    afastamentoData?.termino ? new Date(afastamentoData.termino) : new Date()
+  );
+  const [showDatePickerInicio, setShowDatePickerInicio] = useState(false);
+  const [showDatePickerFim, setShowDatePickerFim] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-const CadastrarAfastamentoScreen = ({ navigation }) => {
-  const [nome, setNome] = useState('');
-  const [loading, setLoading] = useState(false); // Corrected initial state
+  const tiposAfastamento = [
+    'FÉRIAS',
+    'LP',
+    'Compensação Mensal',
+    'DS',
+    'Convalescença médica',
+    'LTS',
+    'Doação de sangue',
+    'Curso',
+    'EAP',
+    'PAAPM',
+    'Outros'
+  ];
+
+  const formatDate = (date) => {
+    return date.toLocaleDateString('pt-BR');
+  };
 
   const handleSave = () => {
-    if (!nome) {
-        alert('Por favor, preencha todos os campos!');
-        return;
+    if (!policial || !tipo || !dataInicio || !dataTermino) {
+      alert('Por favor, preencha todos os campos obrigatórios!');
+      return;
     }
+
+    if (dataTermino < dataInicio) {
+      alert('A data de término não pode ser anterior à data de início!');
+      return;
+    }
+
     setLoading(true);
-    console.log('Saving Missao:', {
-      nome
-    });
+    const afastamentoData = {
+      policial,
+      tipo,
+      motivo,
+      inicio: dataInicio.toISOString(),
+      termino: dataTermino.toISOString()
+    };
+
+    console.log('Salvando Afastamento:', afastamentoData);
     setTimeout(() => {
       setLoading(false);
       navigation.goBack();
@@ -64,14 +89,90 @@ const CadastrarAfastamentoScreen = ({ navigation }) => {
       >
         <ScrollView contentContainerStyle={styles.scrollContainer}>
           <Text style={styles.title}>Cadastrar novo Afastamento:</Text>
+          
+          //puxar do banco de dados os Pms cadastrados la para seleciona-lo,
+          //ou editar no cadastro do pm o status e cair automaticamente nos afastamentos
+          <StandardTextInput
+            label="Nome do Policial"
+            value={policial}
+            onChangeText={setPolicial}
+            placeholder="Digite o nome do policial"
+            style={styles.inputSpacing}
+          />
+
+          <View style={styles.pickerContainer}>
+            <Text style={styles.label}>Tipo de Afastamento</Text>
+            <View style={styles.pickerWrapper}>
+              <Picker
+                selectedValue={tipo}
+                onValueChange={setTipo}
+                style={styles.picker}
+              >
+                <Picker.Item label="Selecione o tipo" value="" />
+                {tiposAfastamento.map((tipoOpcao) => (
+                  <Picker.Item key={tipoOpcao} label={tipoOpcao} value={tipoOpcao} />
+                ))}
+              </Picker>
+            </View>
+          </View>
 
           <StandardTextInput
-            label="Nome do Afastamento"
-            value={nome}
-            onChangeText={setNome}
-            placeholder="Informe o nome do Afastamento"
-            style={styles.inputSpacing} // Add margin bottom
+            label="Motivo/Observações"
+            value={motivo}
+            onChangeText={setMotivo}
+            placeholder="Digite o motivo ou observações"
+            multiline={true}
+            numberOfLines={3}
+            style={styles.inputSpacing}
           />
+
+          <View style={styles.dateContainer}>
+            <Text style={styles.label}>Data de Início</Text>
+            <TouchableOpacity 
+              style={styles.dateInput}
+              onPress={() => setShowDatePickerInicio(true)}
+            >
+              <Text style={styles.dateText}>{formatDate(dataInicio)}</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.dateContainer}>
+            <Text style={styles.label}>Data de Término</Text>
+            <TouchableOpacity 
+              style={styles.dateInput}
+              onPress={() => setShowDatePickerFim(true)}
+            >
+              <Text style={styles.dateText}>{formatDate(dataTermino)}</Text>
+            </TouchableOpacity>
+          </View>
+
+          {showDatePickerInicio && (
+            <DateTimePicker
+              value={dataInicio}
+              mode="date"
+              display="default"
+              onChange={(event, selectedDate) => {
+                setShowDatePickerInicio(false);
+                if (selectedDate) {
+                  setDataInicio(selectedDate);
+                }
+              }}
+            />
+          )}
+
+          {showDatePickerFim && (
+            <DateTimePicker
+              value={dataTermino}
+              mode="date"
+              display="default"
+              onChange={(event, selectedDate) => {
+                setShowDatePickerFim(false);
+                if (selectedDate) {
+                  setDataTermino(selectedDate);
+                }
+              }}
+            />
+          )}
 
           <View style={styles.buttonContainer}>
             <Button
@@ -87,7 +188,7 @@ const CadastrarAfastamentoScreen = ({ navigation }) => {
               type="success"
               style={styles.button}
               loading={loading}
-              disabled={loading || !nome} // Disable if fields missing
+              disabled={loading || !policial || !tipo || !dataInicio || !dataTermino}
             />
           </View>
         </ScrollView>
@@ -150,6 +251,24 @@ const styles = StyleSheet.create({
   button: {
     flex: 1,
     marginHorizontal: Metrics.spacingSmall,
+  },
+  pickerContainer: {
+    marginBottom: Metrics.spacingMedium,
+  },
+  pickerWrapper: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Metrics.cornerRadiusSmall,
+    backgroundColor: Colors.inputBackground,
+    overflow: 'hidden',
+  },
+  picker: {
+    height: 50,
+    width: '100%',
+    backgroundColor: 'transparent',
+  },
+  dateContainer: {
+    marginBottom: Metrics.spacingMedium,
   },
 });
 

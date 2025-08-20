@@ -60,7 +60,10 @@ const PelotaoItem = ({ item }) => (
       )}
     </View>
     <View style={styles.cardActions}>
-      <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Edit Pelotao', item.id)}>
+      <TouchableOpacity 
+        style={styles.iconButton} 
+        onPress={() => navigation.navigate('CadastrarPM', { pmId: item.id, pmData: item })}
+      >
         <Ionicons name="pencil" size={24} color={Colors.primary} />
       </TouchableOpacity>
       <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Delete Pelotao', item.id)}>
@@ -74,8 +77,7 @@ const PelotaoListScreen = ({ navigation }) => {
   const [searchText, setSearchText] = useState('');
 
   const handleAddPelotao = () => {
-    // navigation.navigate('CadastrarPelotao');
-    console.log('Navigate to Add Pelotao Screen');
+    navigation.navigate('CadastrarPM');
   };
 
   // Filter logic based on searchText (simple example)
@@ -95,14 +97,14 @@ const PelotaoListScreen = ({ navigation }) => {
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
         {/* Add Title */} 
-        <Text style={styles.title}>Escala de PMs:</Text>
+        <Text style={styles.title}>Lista de Policiais Militares</Text>
 
         {/* Search Bar and Add Button */} 
         <View style={styles.searchContainer}>
           <View style={styles.searchBar}>
             <TextInput 
               style={styles.searchInput}
-              placeholder="Pesquisar nome do PM"
+              placeholder="Buscar PM por nome"
               placeholderTextColor={Colors.textHint}
               value={searchText}
               onChangeText={setSearchText}

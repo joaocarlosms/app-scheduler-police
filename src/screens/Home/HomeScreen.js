@@ -14,26 +14,12 @@ import { Metrics } from '../../theme/dimensions';
 // import { useNavigation } from '@react-navigation/native';
 
 const HomeScreen = ({ navigation }) => {
-  // Configuração do header com botão de logout
-  React.useEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <Button
-          title="Sair"
-          onPress={handleLogout}
-          type="clear"
-          style={{ marginRight: 10 }}
-        />
-      ),
-    });
-  }, [navigation]);
 
   const menuItems = [
     { title: 'CRIAR ESCALA DE SERVIÇO', screen: 'PreencherEscala' },
     { title: 'VISUALIZAR ESCALAS', screen: 'EscalaServico' },
     { title: 'GERENCIAR PELOTÕES', screen: 'PelotaoList' },
     { title: 'GERENCIAR PÁTIOS', screen: 'PatioList' },
-    { title: 'GERENCIAR VTRS', screen: 'ViaturaList' },
     { title: 'GERENCIAR MISSÕES', screen: 'MissaoList' },
     { title: 'GERENCIAR AFASTAMENTOS', screen: 'AfastamentoList' },
   ];
@@ -57,9 +43,6 @@ const HomeScreen = ({ navigation }) => {
     navigation.replace('Login');
   };
 
-  // Add header configuration directly in AppNavigator for now
-  // React Navigation options can configure the header title and actions (like logout)
-
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
@@ -74,8 +57,7 @@ const HomeScreen = ({ navigation }) => {
           />
         ))}
 
-        {/* Placeholder for Logout - usually in header */}
-        {/* <Button title="Logout" onPress={handleLogout} type="danger" style={styles.logoutButton} /> */}
+        <Button title="SAIR" onPress={handleLogout} type="danger" style={styles.logoutButton} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -102,10 +84,10 @@ const styles = StyleSheet.create({
   menuButton: {
     marginVertical: Metrics.spacingSmall,
   },
-  // logoutButton: {
-  //   marginTop: Metrics.spacingLarge,
-  //   backgroundColor: Colors.danger, // Example override
-  // },
+  logoutButton: {
+    marginTop: Metrics.spacingLarge,
+    backgroundColor: Colors.danger,
+  },
 });
 
 export default HomeScreen;

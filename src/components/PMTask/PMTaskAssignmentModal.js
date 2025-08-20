@@ -1,307 +1,225 @@
 import React, { useState, useEffect } from 'react';
 import {
+  Modal,
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
+  SafeAreaView,
   ScrollView,
-  Alert,
+  TextInput,
 } from 'react-native';
+import { Picker } from '@react-native-picker/picker';
+import { Colors } from '../../theme/colors';
+import { Metrics } from '../../theme/dimensions';
 
-const PMTaskAssignmentModal = ({ 
-  visible, 
-  onClose, 
-  selectedPM, 
-  onSave,
-  currentAssignment
-}) => {
-  const [selectedVTR, setSelectedVTR] = useState('');
-  const [selectedDisposicao, setSelectedDisposicao] = useState('');
-  const [selectedAfastamento, setSelectedAfastamento] = useState('');
+const PMTaskAssignmentModal = ({ visible, onClose, selectedPM, onSave, currentAssignment }) => {
+  const [assignment, setAssignment] = useState({
+    tipo: 'servico', // 'servico' ou 'disposicao'
+    vtr: '',
+    funcao: '', // 'motorista', 'comandante', etc.
+    observacoes: '',
+  });
 
-  // Opções disponíveis
-  const vtrOptions = [
-    { id: 'vtr1', label: 'VTR-001' },
-    { id: 'vtr2', label: 'VTR-002' },
-    { id: 'vtr3', label: 'VTR-003' },
-    { id: 'vtr4', label: 'VTR-004' },
-    { id: 'vtr5', label: 'VTR-005' },
-  ];
-
-  const disposicaoOptions = [
-    { id: 'motorista', label: 'Motorista' },
-    { id: 'patrulheiro', label: 'Patrulheiro' },
-    { id: 'comandante', label: 'Comandante' },
-    { id: 'observador', label: 'Observador' },
-  ];
-
-  const afastamentoOptions = [
-    { id: 'nenhum', label: 'Nenhum' },
-    { id: 'ferias', label: 'Férias' },
-    { id: 'licenca', label: 'Licença Médica' },
-    { id: 'curso', label: 'Curso' },
-    { id: 'folga', label: 'Folga' },
-  ];
-
-  // Carregar dados existentes quando o modal abrir
   useEffect(() => {
-    if (visible && currentAssignment) {
-      setSelectedVTR(currentAssignment.vtr || '');
-      setSelectedDisposicao(currentAssignment.disposicao || '');
-      setSelectedAfastamento(currentAssignment.afastamento || '');
-    } else if (visible) {
-      // Reset para valores padrão quando não há assignment
-      setSelectedVTR('');
-      setSelectedDisposicao('');
-      setSelectedAfastamento('nenhum');
+    if (currentAssignment) {
+      setAssignment(currentAssignment);
+    } else {
+      setAssignment({
+        tipo: 'servico',
+        vtr: '',
+        funcao: '',
+        observacoes: '',
+      });
     }
-  }, [visible, currentAssignment]);
+  }, [currentAssignment]);
 
   const handleSave = () => {
-    if (!selectedVTR || !selectedDisposicao) {
-      Alert.alert('Atenção', 'Por favor, selecione VTR e Disposição');
-      return;
-    }
-
-    const assignment = {
-      vtr: selectedVTR,
-      disposicao: selectedDisposicao,
-      afastamento: selectedAfastamento || 'nenhum',
-    };
-
-    onSave(selectedPM.id, assignment);
+    onSave(selectedPM.id, {
+      ...assignment,
+      pmId: selectedPM.id,
+      pmNome: selectedPM.nome,
+      pmPosto: selectedPM.posto
+    });
     onClose();
   };
 
-  const handleCancel = () => {
-    onClose();
-  };
-
-  const renderOptionButton = (option, selectedValue, onSelect) => (
-    <TouchableOpacity
-      key={option.id}
-      style={[
-        styles.optionButton,
-        selectedValue === option.id && styles.optionButtonSelected
-      ]}
-      onPress={() => onSelect(option.id)}
-    >
-      <Text style={[
-        styles.optionButtonText,
-        selectedValue === option.id && styles.optionButtonTextSelected
-      ]}>
-        {option.label}
-      </Text>
-    </TouchableOpacity>
-  );
-
-  if (!selectedPM) return null;
+  const vtrs = ['VTR-001', 'VTR-002', 'VTR-003'];
+  const funcoes = ['Comandante', 'Motorista', 'Patrulheiro'];
 
   return (
     <Modal
+      visible={visible}
       animationType="slide"
       transparent={true}
-      visible={visible}
-      onRequestClose={handleCancel}
+      onRequestClose={onClose}
     >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContainer}>
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.title}>Configurar Tarefa</Text>
-            <TouchableOpacity onPress={handleCancel} style={styles.closeButton}>
-              <Text style={styles.closeButtonText}>✕</Text>
-            </TouchableOpacity>
+      <SafeAreaView style={styles.modalContainer}>
+        <View style={styles.modalContent}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Atribuir Tarefa</Text>
+            <Text style={styles.pmInfo}>{selectedPM?.nome}</Text>
           </View>
 
-          {/* PM Info */}
-          <View style={styles.pmInfo}>
-            <Text style={styles.pmName}>{selectedPM.nome}</Text>
-            <Text style={styles.pmRank}>{selectedPM.posto}</Text>
-          </View>
-
-          <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-            {/* VTR Selection */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Selecionar VTR:</Text>
-              <View style={styles.optionsContainer}>
-                {vtrOptions.map(option => 
-                  renderOptionButton(option, selectedVTR, setSelectedVTR)
-                )}
+          <ScrollView style={styles.form}>
+            <View style={styles.formGroup}>
+              <Text style={styles.label}>Tipo de Serviço</Text>
+              <View style={styles.pickerContainer}>
+                <Picker
+                  selectedValue={assignment.tipo}
+                  onValueChange={(value) => setAssignment({ ...assignment, tipo: value })}
+                  style={styles.picker}
+                >
+                  <Picker.Item label="Em Serviço" value="servico" />
+                  <Picker.Item label="À Disposição" value="disposicao" />
+                </Picker>
               </View>
             </View>
 
-            {/* Disposição Selection */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Disposição:</Text>
-              <View style={styles.optionsContainer}>
-                {disposicaoOptions.map(option => 
-                  renderOptionButton(option, selectedDisposicao, setSelectedDisposicao)
-                )}
-              </View>
-            </View>
+            {assignment.tipo === 'servico' && (
+              <>
+                <View style={styles.formGroup}>
+                  <Text style={styles.label}>VTR</Text>
+                  <View style={styles.pickerContainer}>
+                    <Picker
+                      selectedValue={assignment.vtr}
+                      onValueChange={(value) => setAssignment({ ...assignment, vtr: value })}
+                      style={styles.picker}
+                    >
+                      <Picker.Item label="Selecione uma VTR" value="" />
+                      {vtrs.map((vtr) => (
+                        <Picker.Item key={vtr} label={vtr} value={vtr} />
+                      ))}
+                    </Picker>
+                  </View>
+                </View>
 
-            {/* Afastamento Selection */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Afastamento:</Text>
-              <View style={styles.optionsContainer}>
-                {afastamentoOptions.map(option => 
-                  renderOptionButton(option, selectedAfastamento, setSelectedAfastamento)
-                )}
-              </View>
+                <View style={styles.formGroup}>
+                  <Text style={styles.label}>Função</Text>
+                  <View style={styles.pickerContainer}>
+                    <Picker
+                      selectedValue={assignment.funcao}
+                      onValueChange={(value) => setAssignment({ ...assignment, funcao: value })}
+                      style={styles.picker}
+                    >
+                      <Picker.Item label="Selecione uma função" value="" />
+                      {funcoes.map((funcao) => (
+                        <Picker.Item key={funcao} label={funcao} value={funcao} />
+                      ))}
+                    </Picker>
+                  </View>
+                </View>
+              </>
+            )}
+
+            <View style={styles.formGroup}>
+              <Text style={styles.label}>Observações</Text>
+              <TextInput
+                style={styles.textInput}
+                value={assignment.observacoes}
+                onChangeText={(text) => setAssignment({ ...assignment, observacoes: text })}
+                placeholder="Digite observações adicionais"
+                multiline
+              />
             </View>
           </ScrollView>
 
-          {/* Footer Buttons */}
-          <View style={styles.footer}>
-            <TouchableOpacity 
-              style={[styles.footerButton, styles.cancelButton]} 
-              onPress={handleCancel}
+          <View style={styles.buttonContainer}>
+            <TouchableOpacity
+              style={[styles.button, styles.cancelButton]}
+              onPress={onClose}
             >
-              <Text style={styles.cancelButtonText}>Cancelar</Text>
+              <Text style={styles.buttonText}>CANCELAR</Text>
             </TouchableOpacity>
-            
-            <TouchableOpacity 
-              style={[styles.footerButton, styles.saveButton]} 
+
+            <TouchableOpacity
+              style={[styles.button, styles.saveButton]}
               onPress={handleSave}
             >
-              <Text style={styles.saveButtonText}>Salvar</Text>
+              <Text style={styles.buttonText}>SALVAR</Text>
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </SafeAreaView>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  modalOverlay: {
+  modalContainer: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
-    alignItems: 'center',
   },
-  modalContainer: {
+  modalContent: {
     backgroundColor: '#fff',
-    borderRadius: 20,
-    width: '90%',
+    margin: 20,
+    borderRadius: 12,
     maxHeight: '80%',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  modalHeader: {
     padding: 20,
     borderBottomWidth: 1,
     borderBottomColor: '#eee',
   },
-  title: {
+  modalTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#333',
-  },
-  closeButton: {
-    padding: 5,
-  },
-  closeButtonText: {
-    fontSize: 18,
-    color: '#999',
-  },
-  pmInfo: {
-    padding: 15,
-    backgroundColor: '#f8f9fa',
-    alignItems: 'center',
-  },
-  pmName: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 5,
-  },
-  pmRank: {
-    fontSize: 14,
-    color: '#666',
-    backgroundColor: '#007AFF',
-    color: '#fff',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  content: {
-    flex: 1,
-    padding: 20,
-  },
-  section: {
-    marginBottom: 25,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 12,
-  },
-  optionsContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  optionButton: {
-    backgroundColor: '#f8f9fa',
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 20,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
     marginBottom: 8,
   },
-  optionButtonSelected: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
+  pmInfo: {
+    fontSize: 16,
+    color: '#666',
   },
-  optionButtonText: {
-    fontSize: 14,
-    color: '#333',
+  form: {
+    padding: 20,
+  },
+  formGroup: {
+    marginBottom: 20,
+  },
+  label: {
+    fontSize: 16,
+    marginBottom: 8,
     fontWeight: '500',
   },
-  optionButtonTextSelected: {
-    color: '#fff',
-    fontWeight: 'bold',
+  pickerContainer: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 8,
+    backgroundColor: '#f8f9fa',
   },
-  footer: {
+  picker: {
+    height: 50,
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 8,
+    padding: 12,
+    backgroundColor: '#f8f9fa',
+    minHeight: 100,
+    textAlignVertical: 'top',
+  },
+  buttonContainer: {
     flexDirection: 'row',
     padding: 20,
-    gap: 12,
+    gap: 10,
     borderTopWidth: 1,
     borderTopColor: '#eee',
   },
-  footerButton: {
+  button: {
     flex: 1,
-    paddingVertical: 14,
+    paddingVertical: 15,
     borderRadius: 8,
     alignItems: 'center',
-    justifyContent: 'center',
   },
   cancelButton: {
-    backgroundColor: '#6c757d',
-  },
-  cancelButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
+    backgroundColor: Colors.danger || '#dc3545',
   },
   saveButton: {
-    backgroundColor: '#28a745',
+    backgroundColor: Colors.success || '#28a745',
   },
-  saveButtonText: {
+  buttonText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: 'bold',

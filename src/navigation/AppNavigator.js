@@ -5,7 +5,7 @@ import LoginScreen from '../screens/Auth/LoginScreen';
 import HomeScreen from '../screens/Home/HomeScreen';
 import PreencherEscalaScreen from '../screens/Escala/PreencherEscalaScreen';
 import PelotaoListScreen from '../screens/Pelotao/PelotaoListScreen';
-import CadastrarPelotaoScreen from '../screens/Pelotao/CadastrarPelotaoScreen';
+// import CadastrarPelotaoScreen from '../screens/Pelotao/CadastrarPelotaoScreen';
 import PatioListScreen from '../screens/Patio/PatioListScreen';
 import CadastrarPatioScreen from '../screens/Patio/CadastrarPatioScreen';
 // import CadastrarViaturaScreen from '../screens/Viatura/CadastrarViaturaScreen';
@@ -14,6 +14,8 @@ import CadastrarMissaoScreen from '../screens/Missao/CadastrarMissaoScreen';
 import AfastamentoListScreen from '../screens/Afastamento/AfastamentoListScreen';
 import CadastrarAfastamentoScreen from '../screens/Afastamento/CadastrarAfastamentoScreen';
 import EscalaServicoScreen from '../screens/EscalaServico/EscalaServicoScreen';
+import PreviewEscalaScreen from '../screens/Escala/PreviewEscalaScreen';
+import CadastrarPMScreen from '../screens/PM/CadastrarPMScreen';
 
 import { Colors } from '../theme/colors';
 
@@ -61,11 +63,6 @@ const AppNavigator = () => {
           options={{ title: 'Pelotões' }} 
         />
         <Stack.Screen 
-          name="CadastrarPelotao" 
-          component={CadastrarPelotaoScreen} 
-          options={{ title: 'Cadastrar Pelotão' }} 
-        />
-        <Stack.Screen 
           name="PatioList"
           component={PatioListScreen} 
           options={{ title: 'Pátios' }}
@@ -104,6 +101,16 @@ const AppNavigator = () => {
           name="CadastrarAfastamento" 
           component={CadastrarAfastamentoScreen} 
           options={{ title: 'Cadastrar Afastamento' }} 
+        />
+        <Stack.Screen 
+          name="PreviewEscala"
+          component={PreviewEscalaScreen}
+          options={{ title: 'Pré-visualização da Escala' }}
+        />
+        <Stack.Screen 
+          name="CadastrarPM"
+          component={CadastrarPMScreen}
+          options={{ title: 'Cadastrar PM' }}
         />
       </Stack.Navigator>
     </NavigationContainer>

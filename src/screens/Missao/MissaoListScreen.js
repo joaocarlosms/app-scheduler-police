@@ -28,7 +28,7 @@ const mockMissoes = [
   { id: '3', nome: 'Operação Verão', dataInicio: '01/12/2025', dataTermino: '28/02/2026'}
 ];
 
-const MissaoItem = ({ item }) => (
+const MissaoItem = ({ item, onEdit, onDelete }) => (
   <View style={styles.card}>
     <View style={styles.cardContent}>
       <Text style={styles.cardText}><Text style={styles.boldText}>Nome:</Text> {item.nome}</Text>
@@ -40,10 +40,10 @@ const MissaoItem = ({ item }) => (
       </Text>
     </View>
     <View style={styles.cardActions}>
-      <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Edit Pelotao', item.id)}>
+      <TouchableOpacity style={styles.iconButton} onPress={() => onEdit(item)}>
         <Ionicons name="pencil" size={24} color={Colors.primary} />
       </TouchableOpacity>
-      <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Delete Pelotao', item.id)}>
+      <TouchableOpacity style={styles.iconButton} onPress={() => onDelete(item.id)}>
         <Ionicons name="trash" size={24} color={Colors.danger} />
       </TouchableOpacity>
     </View>
@@ -53,18 +53,30 @@ const MissaoItem = ({ item }) => (
 const MissaoListScreen = ({ navigation }) => {
   const [searchText, setSearchText] = useState('');
 
-  const handleAddPelotao = () => {
-    // navigation.navigate('CadastrarPelotao');
-    console.log('Navigate to Add Patio Screen');
+  const handleAddMissao = () => {
+    navigation.navigate('CadastrarMissao');
+  };
+
+  const handleEditMissao = (missao) => {
+    navigation.navigate('CadastrarMissao', { missaoData: missao });
+  };
+
+  const handleDeleteMissao = (id) => {
+    // Aqui você implementaria a lógica de deleção
+    console.log('Deletar missão:', id);
   };
 
   // Filter logic based on searchText (simple example)
-  const filteredVTRS = mockMissoes.filter(vtr => 
-    vtr.nome.toLowerCase().includes(searchText.toLowerCase())
+  const filteredMissoes = mockMissoes.filter(missao => 
+    missao.nome.toLowerCase().includes(searchText.toLowerCase())
   );
 
   const renderItem = ({ item }) => (
-    <MissaoItem item={item} />
+    <MissaoItem 
+      item={item}
+      onEdit={handleEditMissao}
+      onDelete={handleDeleteMissao}
+    />
   );
 
   // Note: The top header (Back arrow, Bell, User, Settings icons) 
@@ -87,13 +99,13 @@ const MissaoListScreen = ({ navigation }) => {
             />
             <Ionicons name="search" size={20} color={Colors.textHint} style={styles.searchIcon} />
           </View>
-          <TouchableOpacity style={styles.addButton} onPress={handleAddPelotao}>
+          <TouchableOpacity style={styles.addButton} onPress={handleAddMissao}>
             <Ionicons name="add" size={30} color={Colors.buttonText} />
           </TouchableOpacity>
         </View>
 
         <FlatList
-          data={filteredVTRS} //
+          data={filteredMissoes}
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContainer}

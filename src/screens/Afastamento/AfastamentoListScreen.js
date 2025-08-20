@@ -15,23 +15,47 @@ import { Ionicons } from '@expo/vector-icons';
 
 // Mock data based on Figma
 const mockAfastamentos = [
-  { id: '1', nome: 'Férias' },
-  { id: '2', nome: 'Licença Médica' },
-  { id: '3', nome: 'Curso' },
-  { id: '4', nome: 'Licença Paternidade' },
+  { 
+    id: '1', 
+    policial: 'João Silva',
+    tipo: 'FÉRIAS',
+    motivo: 'Férias regulamentares',
+    inicio: '2025-08-01',
+    termino: '2025-08-30'
+  },
+  { 
+    id: '2', 
+    policial: 'Maria Santos',
+    tipo: 'Licença Médica',
+    motivo: 'Tratamento de saúde',
+    inicio: '2025-08-15',
+    termino: '2025-08-22'
+  },
+  { 
+    id: '3', 
+    policial: 'Pedro Costa',
+    tipo: 'Curso',
+    motivo: 'Curso de especialização',
+    inicio: '2025-09-01',
+    termino: '2025-09-15'
+  }
 ];
 
-const AfastamentoItem = ({ item, onDetalhesClick }) => (
+const AfastamentoItem = ({ item, onEdit, onDelete, onDetalhesClick }) => (
   <Card style={styles.card}>
     <View style={styles.cardContent}>
-      <Text style={styles.cardTitle}><Text></Text>Nome: </Text>
-      <Text>{item.nome}</Text>
+      <Text style={styles.cardTitle}>Policial</Text>
+      <Text style={styles.cardText}>{item.policial}</Text>
+      <Text style={styles.cardTitle}>Tipo</Text>
+      <Text style={styles.cardText}>{item.tipo}</Text>
+      <Text style={styles.cardTitle}>Período</Text>
+      <Text style={styles.cardText}>{new Date(item.inicio).toLocaleDateString('pt-BR')} - {new Date(item.termino).toLocaleDateString('pt-BR')}</Text>
     </View> 
     <View style={styles.buttonRow}>
-        <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Edit Afastamento', item.id)}>
+        <TouchableOpacity style={styles.iconButton} onPress={() => onEdit(item)}>
             <Ionicons name="pencil" size={20} color={Colors.primary} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Delete Afastamento', item.id)}>
+        <TouchableOpacity style={styles.iconButton} onPress={() => onDelete(item.id)}>
             <Ionicons name="trash" size={20} color={Colors.danger} />
         </TouchableOpacity>
         <Button
@@ -47,8 +71,16 @@ const AfastamentoItem = ({ item, onDetalhesClick }) => (
 
 const AfastamentoListScreen = ({ navigation }) => {
   const handleAddAfastamento = () => {
-    console.log('Navigate to CadastrarAfastamento');
-    // navigation.navigate('CadastrarAfastamento'); // Uncomment when screen exists
+    navigation.navigate('CadastrarAfastamento');
+  };
+
+  const handleEditAfastamento = (afastamento) => {
+    navigation.navigate('CadastrarAfastamento', { afastamentoData: afastamento });
+  };
+
+  const handleDeleteAfastamento = (id) => {
+    // Aqui você implementaria a lógica de deleção
+    console.log('Deletar afastamento:', id);
   };
 
   const handleDetalhes = (id) => {
@@ -57,7 +89,12 @@ const AfastamentoListScreen = ({ navigation }) => {
   };
 
   const renderItem = ({ item }) => (
-    <AfastamentoItem item={item} onDetalhesClick={handleDetalhes} />
+    <AfastamentoItem 
+      item={item} 
+      onEdit={handleEditAfastamento}
+      onDelete={handleDeleteAfastamento}
+      onDetalhesClick={handleDetalhes}
+    />
   );
 
   // React.useLayoutEffect(() => {
@@ -73,10 +110,14 @@ const AfastamentoListScreen = ({ navigation }) => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        {/* Search bar placeholder */}
-        <View style={styles.searchBar}>
-            <Ionicons name="search" size={20} color={Colors.textHint} style={styles.searchIcon} />
-            <Text style={styles.searchText}>Pesquisar nome do afastamento</Text>
+        <View style={styles.header}>
+          <View style={styles.searchBar}>
+              <Ionicons name="search" size={20} color={Colors.textHint} style={styles.searchIcon} />
+              <Text style={styles.searchText}>Pesquisar nome do afastamento</Text>
+          </View>
+          <TouchableOpacity style={styles.addButton} onPress={handleAddAfastamento}>
+            <Ionicons name="add" size={30} color={Colors.buttonText} />
+          </TouchableOpacity>
         </View>
 
         <FlatList
@@ -149,6 +190,11 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginBottom: Metrics.spacingXSmall,
   },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: Metrics.spacingMedium,
+  },
   buttonRow: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
@@ -156,8 +202,18 @@ const styles = StyleSheet.create({
     marginTop: Metrics.spacingSmall,
   },
   iconButton: {
-      padding: Metrics.spacingSmall,
-      marginLeft: Metrics.spacingSmall,
+    padding: Metrics.spacingSmall,
+    marginLeft: Metrics.spacingSmall,
+  },
+  addButton: {
+    backgroundColor: Colors.buttonBackground,
+    borderRadius: Metrics.cornerRadiusSmall,
+    padding: Metrics.spacingSmall,
+    marginLeft: Metrics.spacingSmall,
+    justifyContent: 'center',
+    alignItems: 'center',
+    height: 45,
+    width: 45,
   },
   detailsButton: {
     height: 36,

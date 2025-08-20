@@ -8,19 +8,40 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { Picker } from '@react-native-picker/picker';
 import Button from '../../components/common/Button';
 import StandardTextInput from '../../components/common/TextInput';
 import { Colors } from '../../theme/colors';
 import { Metrics } from '../../theme/dimensions';
 
-const CadastrarPatioScreen = ({ navigation }) => {
-  const [prefixo, setPrefixo] = useState('');
-  const [loading, setLoading] = useState('');
-  const[status, setStatus] = useState('');
+const CadastrarPatioScreen = ({ route, navigation }) => {
+  const vtrData = route.params?.vtrData;
+  const [prefixo, setPrefixo] = useState(vtrData?.prefixo || '');
+  const [placa, setPlaca] = useState(vtrData?.placa || '');
+  const [status, setStatus] = useState(vtrData?.status || 'disponivel');
+  const [loading, setLoading] = useState(false);
+
+  const statusOptions = [
+    { label: 'Disponível', value: 'disponivel' },
+    { label: 'Em Serviço', value: 'em_servico' },
+    { label: 'Em Manutenção', value: 'manutencao' },
+    { label: 'Baixada', value: 'baixada' }
+  ];
 
   const handleSave = () => {
+    if (!prefixo || !placa || !status) {
+      alert('Por favor, preencha todos os campos obrigatórios');
+      return;
+    }
+
     setLoading(true);
-    console.log('Saving Pelotao:', { prefixo, status });
+    const vtrData = {
+      prefixo,
+      placa,
+      status
+    };
+
+    console.log('Salvando Viatura:', vtrData);
     setTimeout(() => {
       setLoading(false);
       navigation.goBack();
@@ -41,19 +62,39 @@ const CadastrarPatioScreen = ({ navigation }) => {
           <Text style={styles.title}>Cadastrar nova VTR:</Text>
 
           <StandardTextInput
-            label="Preixo"
+            label="Prefixo"
             value={prefixo}
             onChangeText={setPrefixo}
-            placeholder="Informe o prefixo da VTR"
+            placeholder="Ex: 8901"
+            autoCapitalize="characters"
           />
 
-          {/* MESMA IDEIA DA ESCALA DE PM */}
           <StandardTextInput
-            label="Status"
-            value={status ? "À disposição" : "Ferias"}
-            onChangeText={setStatus}
-            placeholder="Informe o nome do responsável"
+            label="Placa"
+            value={placa}
+            onChangeText={setPlaca}
+            placeholder="Ex: ABC1234"
+            autoCapitalize="characters"
           />
+
+          <View style={styles.pickerContainer}>
+            <Text style={styles.label}>Status da Viatura</Text>
+            <View style={styles.pickerWrapper}>
+              <Picker
+                selectedValue={status}
+                onValueChange={setStatus}
+                style={styles.picker}
+              >
+                {statusOptions.map((option) => (
+                  <Picker.Item 
+                    key={option.value} 
+                    label={option.label} 
+                    value={option.value} 
+                  />
+                ))}
+              </Picker>
+            </View>
+          </View>
 
           <View style={styles.buttonContainer}>
             <Button
@@ -97,6 +138,27 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     marginBottom: Metrics.spacingLarge,
     marginTop: Metrics.spacingSmall,
+  },
+  pickerContainer: {
+    marginBottom: Metrics.spacingMedium,
+  },
+  label: {
+    fontSize: 16,
+    marginBottom: 8,
+    color: Colors.textPrimary,
+    fontWeight: '500',
+  },
+  pickerWrapper: {
+    borderWidth: 1,
+    borderColor: Colors.border || '#ddd',
+    borderRadius: 8,
+    backgroundColor: '#fff',
+    overflow: 'hidden',
+  },
+  picker: {
+    height: 50,
+    width: '100%',
+    backgroundColor: 'transparent',
   },
   buttonContainer: {
     flexDirection: 'row',

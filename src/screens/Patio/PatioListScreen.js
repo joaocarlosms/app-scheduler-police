@@ -44,7 +44,7 @@ const getStatusColor = (status) => {
   return Colors.statusOnService;
 };
 
-const PatioItem = ({ item }) => (
+const PatioItem = ({ item, onEdit, onDelete }) => (
   <View style={styles.card}>
     <View style={styles.cardContent}>
       <Text style={styles.cardText}><Text style={styles.boldText}>Prefixo:</Text> {item.prefixo}</Text>
@@ -59,10 +59,10 @@ const PatioItem = ({ item }) => (
       )}
     </View>
     <View style={styles.cardActions}>
-      <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Edit Pelotao', item.id)}>
+      <TouchableOpacity style={styles.iconButton} onPress={() => onEdit(item)}>
         <Ionicons name="pencil" size={24} color={Colors.primary} />
       </TouchableOpacity>
-      <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Delete Pelotao', item.id)}>
+      <TouchableOpacity style={styles.iconButton} onPress={() => onDelete(item.id)}>
         <Ionicons name="trash" size={24} color={Colors.danger} />
       </TouchableOpacity>
     </View>
@@ -72,9 +72,17 @@ const PatioItem = ({ item }) => (
 const PatioListScreen = ({ navigation }) => {
   const [searchText, setSearchText] = useState('');
 
-  const handleAddPelotao = () => {
-    // navigation.navigate('CadastrarPelotao');
-    console.log('Navigate to Add Patio Screen');
+  const handleAddViatura = () => {
+    navigation.navigate('CadastrarPatio');
+  };
+
+  const handleEditViatura = (viatura) => {
+    navigation.navigate('CadastrarPatio', { vtrData: viatura });
+  };
+
+  const handleDeleteViatura = (id) => {
+    // Aqui você implementaria a lógica de deleção
+    console.log('Deletar viatura:', id);
   };
 
   // Filter logic based on searchText (simple example)
@@ -83,7 +91,11 @@ const PatioListScreen = ({ navigation }) => {
   );
 
   const renderItem = ({ item }) => (
-    <PatioItem item={item} />
+    <PatioItem 
+      item={item} 
+      onEdit={handleEditViatura}
+      onDelete={handleDeleteViatura}
+    />
   );
 
   // Note: The top header (Back arrow, Bell, User, Settings icons) 
@@ -108,7 +120,7 @@ const PatioListScreen = ({ navigation }) => {
             />
             <Ionicons name="search" size={20} color={Colors.textHint} style={styles.searchIcon} />
           </View>
-          <TouchableOpacity style={styles.addButton} onPress={handleAddPelotao}>
+          <TouchableOpacity style={styles.addButton} onPress={handleAddViatura}>
             <Ionicons name="add" size={30} color={Colors.buttonText} />
           </TouchableOpacity>
         </View>
