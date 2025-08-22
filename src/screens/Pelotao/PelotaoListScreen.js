@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,9 +7,14 @@ import {
   FlatList,
   TouchableOpacity,
   TextInput,
+  Alert,
+  RefreshControl,
 } from 'react-native';
 import { Colors } from '../../theme/colors'; 
-import { Ionicons } from '@expo/vector-icons'; // Assuming Expo for icons
+import { Ionicons } from '@expo/vector-icons';
+import { PolicialService } from '../../services/PolicialService';
+import { AuthService } from '../../services/AuthService';
+import { useAfastamentoChecker } from '../../hooks/useAfastamentoChecker';
 
 const Metrics = {
   spacingSmall: 8,
@@ -20,73 +25,193 @@ const Metrics = {
   borderWidth: 1,
 };
 
-const mockPelotoes = [
-  {
-    id: '1',
-    nome: 'João',
-    graduacao: 'TEN PM',
-    status: 'Férias',
-    inicio: '21/01/2025',
-    termino: '15/02/2025',
-  },
-  { id: '2', nome: 'Otávio', graduacao: 'SGT', status: 'À disposição' },
-  { id: '3', nome: 'Roger', graduacao: 'SD', status: 'À disposição' },
-  { id: '4', nome: 'Roger', graduacao: 'SD', status: 'À disposição' }, // Added another Roger to match prototype
-];
+const formatDate = (dateString) => {
+  const date = new Date(dateString);
+  return date.toLocaleDateString('pt-BR');
+};
 
 const getStatusColor = (status) => {
-  if (status === 'Férias') {
+  if (status === 'EM_AFASTAMENTO') {
     return Colors.statusAway;
   }
-  if (status === 'À disposição') {
+  if (status === 'A_DISPOSICAO') {
     return Colors.statusAvailable;
   }
   return Colors.textSecondary;
 };
 
-const PelotaoItem = ({ item }) => (
-  <View style={styles.card}>
-    <View style={styles.cardContent}>
-      <Text style={styles.cardText}><Text style={styles.boldText}>Nome:</Text> {item.nome}</Text>
-      <Text style={styles.cardText}><Text style={styles.boldText}>Posto/Grad:</Text> {item.graduacao}</Text>
-      <Text style={styles.cardText}>
-        <Text style={styles.boldText}>Status:</Text> 
-        <Text style={{ color: getStatusColor(item.status) }}> {item.status}</Text>
-      </Text>
-      {item.status === 'Férias' && item.inicio && item.termino && (
-        <Text style={[styles.cardText, styles.dateText]}>
-          início - {item.inicio} término - {item.termino}
+const getStatusText = (status) => {
+  if (status === 'EM_AFASTAMENTO') {
+    return 'Em Afastamento';
+  }
+  if (status === 'A_DISPOSICAO') {
+    return 'À Disposição';
+  }
+  return status;
+};
+
+const PMItem = ({ item, onEdit, onDelete }) => {
+  return (
+    <View style={styles.card}>
+      <View style={styles.cardContent}>
+        <Text style={styles.cardText}>
+          <Text style={styles.boldText}>Nome:</Text> {item.nome}
         </Text>
+        <Text style={styles.cardText}>
+          <Text style={styles.boldText}>Nome de Guerra:</Text> {item.nomeGuerra}
+        </Text>
+        <Text style={styles.cardText}>
+          <Text style={styles.boldText}>Posto/Graduação:</Text> {item.postoGraduacao}
+        </Text>
+        <Text style={[styles.cardText, { color: getStatusColor(item.status) }]}>
+          <Text style={styles.boldText}>Status:</Text> {getStatusText(item.status)}
+        </Text>
+        {item.possuiAfastamento && item.afastamento && (
+          <>
+            <Text style={styles.cardText}>
+              <Text style={styles.boldText}>Tipo Afastamento:</Text> {item.afastamento.tipo?.replace(/_/g, ' ')}
+            </Text>
+            <Text style={styles.dateText}>
+              {formatDate(item.afastamento.dataInicio)} - {formatDate(item.afastamento.dataFim)}
+            </Text>
+          </>
+        )}
+      </View>
+      {AuthService.isAdmin() && (
+        <View style={styles.cardActions}>
+          <TouchableOpacity 
+            style={styles.iconButton} 
+            onPress={() => onEdit(item)}
+          >
+            <Ionicons name="pencil" size={24} color={Colors.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={styles.iconButton} 
+            onPress={() => onDelete(item)}
+          >
+            <Ionicons name="trash" size={24} color={Colors.danger} />
+          </TouchableOpacity>
+        </View>
       )}
     </View>
-    <View style={styles.cardActions}>
-      <TouchableOpacity 
-        style={styles.iconButton} 
-        onPress={() => navigation.navigate('CadastrarPM', { pmId: item.id, pmData: item })}
-      >
-        <Ionicons name="pencil" size={24} color={Colors.primary} />
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.iconButton} onPress={() => console.log('Delete Pelotao', item.id)}>
-        <Ionicons name="trash" size={24} color={Colors.danger} />
-      </TouchableOpacity>
-    </View>
-  </View>
-);
+  );
+};
 
 const PelotaoListScreen = ({ navigation }) => {
   const [searchText, setSearchText] = useState('');
+  const [pms, setPms] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  
+  // Hook para verificação automática de afastamentos
+  const { afastamentosEndingSoon, checkAfastamentos } = useAfastamentoChecker();
 
-  const handleAddPelotao = () => {
-    navigation.navigate('CadastrarPM');
+  const loadPMs = async () => {
+    try {
+      setLoading(true);
+      const data = await PolicialService.getAllPMs();
+      setPms(data);
+    } catch (error) {
+      console.error('Erro ao carregar PMs:', error);
+      Alert.alert('Erro', 'Não foi possível carregar a lista de PMs.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // Filter logic based on searchText (simple example)
-  const filteredPelotoes = mockPelotoes.filter(pm => 
-    pm.nome.toLowerCase().includes(searchText.toLowerCase())
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadPMs();
+    setRefreshing(false);
+  };
+
+  useEffect(() => {
+    loadPMs();
+
+    // Atualiza a lista quando voltar para esta tela
+    const unsubscribe = navigation.addListener('focus', () => {
+      loadPMs();
+    });
+
+    return unsubscribe;
+  }, [navigation]);
+
+  // Mostrar alerta quando há afastamentos terminando em breve
+  useEffect(() => {
+    if (afastamentosEndingSoon.length > 0) {
+      const message = afastamentosEndingSoon.length === 1 
+        ? `O PM ${afastamentosEndingSoon[0].pm.nomeGuerra} tem afastamento terminando em ${afastamentosEndingSoon[0].diasRestantes} dia(s).`
+        : `${afastamentosEndingSoon.length} PMs têm afastamento terminando em breve.`;
+      
+      Alert.alert(
+        '⚠️ Afastamentos Terminando',
+        message,
+        [
+          { text: 'OK', style: 'default' },
+          { 
+            text: 'Ver Detalhes', 
+            onPress: () => {
+              console.log('Afastamentos terminando:', afastamentosEndingSoon);
+            }
+          }
+        ]
+      );
+    }
+  }, [afastamentosEndingSoon]);
+
+  const handleAddPM = () => {
+    navigation.navigate('CadastrarPelotao');
+  };
+
+  const handleEditPM = (pm) => {
+    navigation.navigate('CadastrarPelotao', { pmData: pm });
+  };
+
+  const handleDeletePM = (pm) => {
+    Alert.alert(
+      'Confirmar Exclusão',
+      `Deseja realmente excluir o PM ${pm.nomeGuerra}?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { 
+          text: 'Excluir', 
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await PolicialService.deletePM(pm.id);
+              loadPMs(); // Recarrega a lista
+              Alert.alert('Sucesso', 'PM excluído com sucesso!');
+            } catch (error) {
+              Alert.alert('Erro', 'Não foi possível excluir o PM.');
+            }
+          }
+        },
+      ]
+    );
+  };
+
+  const handleCheckAfastamentos = async () => {
+    try {
+      await checkAfastamentos();
+      loadPMs(); // Recarregar após verificação
+      Alert.alert('Sucesso', 'Verificação de afastamentos realizada!');
+    } catch (error) {
+      Alert.alert('Erro', 'Erro ao verificar afastamentos.');
+    }
+  };
+
+  const filteredPMs = pms.filter(pm => 
+    pm.nome.toLowerCase().includes(searchText.toLowerCase()) ||
+    pm.nomeGuerra.toLowerCase().includes(searchText.toLowerCase()) ||
+    pm.postoGraduacao.toLowerCase().includes(searchText.toLowerCase())
   );
 
   const renderItem = ({ item }) => (
-    <PelotaoItem item={item} />
+    <PMItem 
+      item={item} 
+      onEdit={handleEditPM}
+      onDelete={handleDeletePM}
+    />
   );
 
   // Note: The top header (Back arrow, Bell, User, Settings icons) 
@@ -96,10 +221,33 @@ const PelotaoListScreen = ({ navigation }) => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        {/* Add Title */} 
-        <Text style={styles.title}>Lista de Policiais Militares</Text>
+        {/* Header com título e botões */}
+        <View style={styles.header}>
+          <Text style={styles.title}>Policiais Militares</Text>
+          <View style={styles.headerButtons}>
+            <TouchableOpacity 
+              style={styles.checkButton} 
+              onPress={handleCheckAfastamentos}
+            >
+              <Ionicons name="refresh" size={20} color={Colors.textOnPrimary} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.addButton} onPress={handleAddPM}>
+              <Ionicons name="add" size={24} color={Colors.textOnPrimary || '#FFFFFF'} />
+            </TouchableOpacity>
+          </View>
+        </View>
 
-        {/* Search Bar and Add Button */} 
+        {/* Banner de aviso para afastamentos terminando */}
+        {afastamentosEndingSoon.length > 0 && (
+          <View style={styles.warningBanner}>
+            <Ionicons name="warning" size={20} color={Colors.statusAway} />
+            <Text style={styles.warningText}>
+              {afastamentosEndingSoon.length} afastamento(s) terminando em breve
+            </Text>
+          </View>
+        )}
+
+        {/* Search Bar */} 
         <View style={styles.searchContainer}>
           <View style={styles.searchBar}>
             <TextInput 
@@ -111,16 +259,20 @@ const PelotaoListScreen = ({ navigation }) => {
             />
             <Ionicons name="search" size={20} color={Colors.textHint} style={styles.searchIcon} />
           </View>
-          <TouchableOpacity style={styles.addButton} onPress={handleAddPelotao}>
-            <Ionicons name="add" size={30} color={Colors.buttonText} />
-          </TouchableOpacity>
         </View>
 
         <FlatList
-          data={filteredPelotoes} // Use filtered data
+          data={filteredPMs}
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContainer}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={[Colors.primary]}
+            />
+          }
         />
       </View>
     </SafeAreaView>
@@ -141,7 +293,41 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: 'bold',
     color: Colors.textPrimary,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: Metrics.spacingMedium,
+  },
+  headerButtons: {
+    flexDirection: 'row',
+  },
+  checkButton: {
+    backgroundColor: Colors.primary,
+    borderRadius: Metrics.cornerRadiusSmall,
+    padding: 8,
+    marginRight: 8,
+  },
+  addButton: {
+    backgroundColor: Colors.primary,
+    borderRadius: Metrics.cornerRadiusSmall,
+    padding: 8,
+  },
+  warningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF3CD',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 16,
+    borderLeftWidth: 4,
+    borderLeftColor: Colors.statusAway,
+  },
+  warningText: {
+    marginLeft: 8,
+    color: '#856404',
+    fontWeight: '500',
   },
   searchContainer: {
     flexDirection: 'row',
@@ -155,7 +341,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.inputBackground,
     borderRadius: Metrics.cornerRadiusSmall,
     borderWidth: Metrics.borderWidth,
-    borderColor: Colors.border,
+    borderColor: Colors.textHint || '#9E9E9E',
     paddingHorizontal: Metrics.spacingSmall,
     height: 45, // Adjust height to match prototype
   },
@@ -169,23 +355,18 @@ const styles = StyleSheet.create({
     marginLeft: Metrics.spacingSmall,
   },
   addButton: {
-    backgroundColor: Colors.buttonBackground,
+    backgroundColor: Colors.primary,
     borderRadius: Metrics.cornerRadiusSmall,
-    padding: Metrics.spacingSmall,
-    marginLeft: Metrics.spacingSmall,
-    justifyContent: 'center',
-    alignItems: 'center',
-    height: 45, // Match search bar height
-    width: 45, // Make it square
+    padding: 8,
   },
   listContainer: {
     paddingBottom: Metrics.spacingLarge,
   },
   card: {
-    backgroundColor: Colors.cardBackground,
+    backgroundColor: Colors.surface || '#F5F5F5',
     borderRadius: Metrics.cornerRadiusMedium,
     borderWidth: Metrics.borderWidth,
-    borderColor: Colors.border,
+    borderColor: Colors.textHint || '#9E9E9E',
     marginBottom: Metrics.spacingMedium,
     flexDirection: 'row',
     justifyContent: 'space-between',

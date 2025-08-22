@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,125 +6,180 @@ import {
   SafeAreaView,
   FlatList,
   TouchableOpacity,
+  TextInput,
+  Alert,
+  RefreshControl,
 } from 'react-native';
 import { Colors } from '../../theme/colors';
 import { Metrics } from '../../theme/dimensions';
-import Card from '../../components/common/Card';
-import Button from '../../components/common/Button';
 import { Ionicons } from '@expo/vector-icons';
+import { AfastamentoService } from '../../services/AfastamentoService';
 
-// Mock data based on Figma
-const mockAfastamentos = [
-  { 
-    id: '1', 
-    policial: 'João Silva',
-    tipo: 'FÉRIAS',
-    motivo: 'Férias regulamentares',
-    inicio: '2025-08-01',
-    termino: '2025-08-30'
-  },
-  { 
-    id: '2', 
-    policial: 'Maria Santos',
-    tipo: 'Licença Médica',
-    motivo: 'Tratamento de saúde',
-    inicio: '2025-08-15',
-    termino: '2025-08-22'
-  },
-  { 
-    id: '3', 
-    policial: 'Pedro Costa',
-    tipo: 'Curso',
-    motivo: 'Curso de especialização',
-    inicio: '2025-09-01',
-    termino: '2025-09-15'
-  }
-];
+const formatDate = (dateString) => {
+  const date = new Date(dateString);
+  return date.toLocaleDateString('pt-BR');
+};
 
-const AfastamentoItem = ({ item, onEdit, onDelete, onDetalhesClick }) => (
-  <Card style={styles.card}>
-    <View style={styles.cardContent}>
-      <Text style={styles.cardTitle}>Policial</Text>
-      <Text style={styles.cardText}>{item.policial}</Text>
-      <Text style={styles.cardTitle}>Tipo</Text>
-      <Text style={styles.cardText}>{item.tipo}</Text>
-      <Text style={styles.cardTitle}>Período</Text>
-      <Text style={styles.cardText}>{new Date(item.inicio).toLocaleDateString('pt-BR')} - {new Date(item.termino).toLocaleDateString('pt-BR')}</Text>
-    </View> 
-    <View style={styles.buttonRow}>
-        <TouchableOpacity style={styles.iconButton} onPress={() => onEdit(item)}>
-            <Ionicons name="pencil" size={20} color={Colors.primary} />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.iconButton} onPress={() => onDelete(item.id)}>
-            <Ionicons name="trash" size={20} color={Colors.danger} />
-        </TouchableOpacity>
-        <Button
-            title="Detalhes"
-            onPress={() => onDetalhesClick(item.id)}
-            style={styles.detailsButton}
-            textStyle={styles.detailsButtonText}
-            type="primary"
-        />
+const getTipoText = (tipo) => {
+  const tipoMap = {
+    'FERIAS': 'Férias',
+    'LP': 'Licença Prêmio',
+    'COMPENSACAO_MENSAL': 'Compensação Mensal',
+    'DS': 'Dispensa de Serviço',
+    'CONVALESCENCA_MEDICA': 'Convalescença Médica',
+    'LTS': 'Licença para Tratamento de Saúde',
+    'DOACAO_SANGUE': 'Doação de Sangue',
+    'CURSO': 'Curso',
+    'EAP': 'Exercício de Apresentação Periódica',
+    'PAAPM': 'PAAPM',
+    'OUTROS': 'Outros'
+  };
+  return tipoMap[tipo] || tipo;
+};
+
+const AfastamentoItem = ({ item }) => {
+  // Função para obter o nome do policial de forma inteligente
+  const getNomePolicial = () => {
+    // Primeiro tenta nomePolicial diretamente
+    if (item.nomePolicial) {
+      return item.nomePolicial;
+    }
+    
+    // Se não tem, tenta buscar no objeto policial
+    if (item.policial && item.policial.nome) {
+      return item.policial.nome;
+    }
+    
+    // Se não tem nenhum, mostra policialId como fallback
+    if (item.policialId) {
+      return `ID: ${item.policialId}`;
+    }
+    
+    return 'Nome não informado';
+  };
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.cardContent}>
+        <Text style={styles.cardText}>
+          <Text style={styles.boldText}>Policial:</Text> {getNomePolicial()}
+        </Text>
+        <Text style={styles.cardText}>
+          <Text style={styles.boldText}>Tipo:</Text> {getTipoText(item.tipo)}
+        </Text>
+        <Text style={styles.dateText}>
+          {formatDate(item.dataInicio)} - {formatDate(item.dataFim)}
+        </Text>
+      </View>
     </View>
-  </Card>
-);
+  );
+};
 
 const AfastamentoListScreen = ({ navigation }) => {
-  const handleAddAfastamento = () => {
-    navigation.navigate('CadastrarAfastamento');
+  const [searchText, setSearchText] = useState('');
+  const [afastamentos, setAfastamentos] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadAfastamentos = async () => {
+    try {
+      setLoading(true);
+      const data = await AfastamentoService.getAllAfastamentos();
+      setAfastamentos(data);
+      console.log(`📋 ${data.length} afastamentos carregados`);
+    } catch (error) {
+      console.error('Erro ao carregar afastamentos:', error);
+      Alert.alert('Erro', 'Não foi possível carregar a lista de afastamentos.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleEditAfastamento = (afastamento) => {
-    navigation.navigate('CadastrarAfastamento', { afastamentoData: afastamento });
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadAfastamentos();
+    setRefreshing(false);
   };
 
-  const handleDeleteAfastamento = (id) => {
-    // Aqui você implementaria a lógica de deleção
-    console.log('Deletar afastamento:', id);
-  };
+  useEffect(() => {
+    loadAfastamentos();
 
-  const handleDetalhes = (id) => {
-    console.log(`Navigate to details for Afastamento ID: ${id}`);
-    // navigation.navigate('AfastamentoDetail', { afastamentoId: id });
-  };
+    const unsubscribe = navigation.addListener('focus', () => {
+      loadAfastamentos();
+    });
 
-  const renderItem = ({ item }) => (
-    <AfastamentoItem 
-      item={item} 
-      onEdit={handleEditAfastamento}
-      onDelete={handleDeleteAfastamento}
-      onDetalhesClick={handleDetalhes}
-    />
-  );
+    return unsubscribe;
+  }, [navigation]);
 
-  // React.useLayoutEffect(() => {
-  //   navigation.setOptions({
-  //     headerRight: () => (
-  //       <TouchableOpacity onPress={handleAddAfastamento} style={{ marginRight: Metrics.spacingMedium }}>
-  //         <Ionicons name="add-circle-outline" size={28} color={Colors.textOnPrimary} />
-  //       </TouchableOpacity>
-  //     ),
-  //   });
-  // }, [navigation]);
+  // Filter logic based on searchText
+  const filteredAfastamentos = afastamentos.filter(afastamento => {
+    const searchLower = searchText.toLowerCase();
+    
+    // Busca no nomePolicial direto
+    if (afastamento.nomePolicial && afastamento.nomePolicial.toLowerCase().includes(searchLower)) {
+      return true;
+    }
+    
+    // Busca no nome do policial vinculado
+    if (afastamento.policial && afastamento.policial.nome && 
+        afastamento.policial.nome.toLowerCase().includes(searchLower)) {
+      return true;
+    }
+    
+    // Busca no tipo do afastamento
+    if (getTipoText(afastamento.tipo).toLowerCase().includes(searchLower)) {
+      return true;
+    }
+    
+    return false;
+  });
+
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <Text>Carregando afastamentos...</Text>
+      </View>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
         <View style={styles.header}>
-          <View style={styles.searchBar}>
-              <Ionicons name="search" size={20} color={Colors.textHint} style={styles.searchIcon} />
-              <Text style={styles.searchText}>Pesquisar nome do afastamento</Text>
-          </View>
-          <TouchableOpacity style={styles.addButton} onPress={handleAddAfastamento}>
-            <Ionicons name="add" size={30} color={Colors.buttonText} />
-          </TouchableOpacity>
+          <Text style={styles.title}>Lista de Afastamentos</Text>
+          <Text style={styles.subtitle}>
+            {filteredAfastamentos.length} afastamento(s) encontrado(s)
+          </Text>
+        </View>
+
+        <View style={styles.searchContainer}>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Buscar por policial ou tipo..."
+            value={searchText}
+            onChangeText={setSearchText}
+          />
         </View>
 
         <FlatList
-          data={mockAfastamentos}
-          renderItem={renderItem}
+          data={filteredAfastamentos}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContainer}
+          renderItem={({ item }) => <AfastamentoItem item={item} />}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+          contentContainerStyle={styles.flatListContent}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyText}>
+                Nenhum afastamento encontrado
+              </Text>
+              <Text style={styles.emptySubtext}>
+                Não há afastamentos cadastrados no sistema
+              </Text>
+            </View>
+          }
         />
       </View>
     </SafeAreaView>
@@ -141,90 +196,88 @@ const styles = StyleSheet.create({
     paddingHorizontal: Metrics.spacingMedium,
     paddingTop: Metrics.spacingMedium,
   },
-  listContainer: {
-    paddingBottom: Metrics.spacingLarge,
-  },
-  searchBar: {
-    flexDirection: 'row',
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: Colors.background,
+  },
+  header: {
+    marginBottom: Metrics.spacingMedium,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: Colors.textPrimary,
+    marginBottom: Metrics.spacingXSmall,
+  },
+  subtitle: {
+    fontSize: 16,
+    color: Colors.textSecondary,
+  },
+  searchContainer: {
+    marginBottom: Metrics.spacingMedium,
+  },
+  searchInput: {
     backgroundColor: Colors.inputBackground,
     borderRadius: Metrics.cornerRadiusMedium,
     paddingHorizontal: Metrics.spacingMedium,
-    paddingVertical: Metrics.spacingSmall + 2,
-    marginBottom: Metrics.spacingMedium,
-  },
-  searchIcon: {
-      marginRight: Metrics.spacingSmall,
-  },
-  searchText: {
-      color: Colors.textHint,
-      fontSize: 14,
+    paddingVertical: Metrics.spacingMedium,
+    fontSize: 16,
+    color: Colors.textPrimary,
   },
   card: {
+    backgroundColor: Colors.surface,
+    borderRadius: Metrics.cornerRadiusMedium,
+    padding: Metrics.spacingMedium,
     marginBottom: Metrics.spacingMedium,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 3.84,
+    elevation: 5,
   },
   cardContent: {
-    flex: 1, // Takes available space
-    marginRight: Metrics.spacingSmall, // Space before actions
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: Metrics.spacingSmall,
-    alignItems: 'center',
-  },
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: Colors.textPrimary,
-    flexShrink: 1,
-    marginRight: Metrics.spacingSmall,
-  },
-  statusText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    textAlign: 'right',
+    flex: 1,
   },
   cardText: {
     fontSize: 14,
     color: Colors.textSecondary,
     marginBottom: Metrics.spacingXSmall,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: Metrics.spacingMedium,
+  boldText: {
+    fontWeight: 'bold',
+    color: Colors.textPrimary,
   },
-  buttonRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    marginTop: Metrics.spacingSmall,
+  dateText: {
+    fontSize: 14,
+    color: Colors.textPrimary,
+    fontWeight: '500',
+    marginTop: Metrics.spacingXSmall,
   },
-  iconButton: {
-    padding: Metrics.spacingSmall,
-    marginLeft: Metrics.spacingSmall,
+  flatListContent: {
+    paddingBottom: Metrics.spacingLarge,
   },
-  addButton: {
-    backgroundColor: Colors.buttonBackground,
-    borderRadius: Metrics.cornerRadiusSmall,
-    padding: Metrics.spacingSmall,
-    marginLeft: Metrics.spacingSmall,
+  emptyContainer: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    height: 45,
-    width: 45,
+    paddingTop: 50,
   },
-  detailsButton: {
-    height: 36,
-    paddingHorizontal: Metrics.spacingMedium,
-    width: 'auto',
-    marginLeft: Metrics.spacingSmall,
+  emptyText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: Colors.textSecondary,
+    marginBottom: Metrics.spacingSmall,
   },
-  detailsButtonText: {
-    fontSize: 12,
+  emptySubtext: {
+    fontSize: 14,
+    color: Colors.textHint,
+    textAlign: 'center',
   },
 });
 
 export default AfastamentoListScreen;
-

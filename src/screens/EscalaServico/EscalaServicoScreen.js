@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,37 +6,14 @@ import {
   TouchableOpacity,
   Platform,
   ScrollView,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { MaterialCommunityIcons } from '@expo/vector-icons'; // Using MaterialCommunityIcons
 import Button from '../../components/common/Button';
-
-// Mock de dados de escalas (simulando dados do backend)
-const mockEscalas = {
-  '2025-08-21': {
-    data: '2025-08-21',
-    instrucao: 'Revisão de procedimentos operacionais',
-    uniformePelotao: '5º A',
-    pmAssignments: {
-      '1': { pmId: '1', pmNome: 'Sgt Silva', vtr: '8901', tipo: 'servico' },
-      '2': { pmId: '2', pmNome: 'Cb Santos', vtr: '8901', tipo: 'servico' },
-      '3': { pmId: '3', pmNome: 'Sd Costa', vtr: '8902', tipo: 'servico' },
-      '4': { pmId: '4', pmNome: 'Sd Oliveira', vtr: '8902', tipo: 'servico' },
-      '5': { pmId: '5', pmNome: 'Cb Lima', tipo: 'disposicao', disposicaoTipo: 'matutina' },
-      '6': { pmId: '6', pmNome: 'Sd Pereira', tipo: 'afastamento', afastamentoTipo: 'ferias' }
-    }
-  },
-  '2025-08-22': {
-    data: '2025-08-22',
-    instrucao: 'Treinamento tático',
-    uniformePelotao: '5º A',
-    pmAssignments: {
-      '1': { pmId: '1', pmNome: 'Sgt Pereira', vtr: '8903', tipo: 'servico' },
-      '2': { pmId: '2', pmNome: 'Cb Lima', vtr: '8903', tipo: 'servico' },
-      '7': { pmId: '7', pmNome: 'Ten Silva', tipo: 'disposicao', disposicaoTipo: 'EM' }
-    }
-  }
-};
+import { EscalaService } from '../../services/EscalaService';
+import { ExportService } from '../../services/ExportService';
 
 const Colors = {
   background: '#FFFF', // Approximate background from prototype
@@ -85,20 +62,92 @@ const EscalaServicoScreen = ({ navigation }) => {
     return today.toISOString().split('T')[0];
   });
   const [selectedEscala, setSelectedEscala] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [escalasDisponiveis, setEscalasDisponiveis] = useState({});
+
+  // Carregar escalas disponíveis quando a tela carregar
+  useEffect(() => {
+    carregarEscalasDisponiveis();
+    
+    // Listener para recarregar quando a tela ganhar foco
+    const unsubscribe = navigation.addListener('focus', () => {
+      console.log('🔄 Tela de visualização ganhou foco - Recarregando escalas...');
+      carregarEscalasDisponiveis();
+    });
+
+    return unsubscribe;
+  }, [navigation]);
+
+  // Carregar escala quando data selecionada mudar
+  useEffect(() => {
+    carregarEscalaDaData(selectedDate);
+  }, [selectedDate]);
+
+  const carregarEscalasDisponiveis = async () => {
+    try {
+      console.log('📋 Carregando lista de escalas disponíveis...');
+      
+      // Simplificar: não carregar lista de escalas para marcação no calendário
+      // Isso evita problemas de índices do Firebase
+      // O usuário pode clicar em qualquer data e verificar se há escala
+      console.log('✅ Calendário carregado - clique em uma data para verificar se há escala');
+      
+    } catch (error) {
+      console.error('❌ Erro ao carregar escalas disponíveis:', error);
+      // Continuar sem marcar datas no calendário
+    }
+  };
+
+  const carregarEscalaDaData = async (data) => {
+    try {
+      setLoading(true);
+      console.log(`🔍 Carregando escala para ${data}...`);
+      
+      const escala = await EscalaService.buscarEscalaPorData(data);
+      setSelectedEscala(escala);
+      
+      if (escala) {
+        console.log('✅ Escala carregada:', escala.id);
+      } else {
+        console.log('📭 Nenhuma escala encontrada para esta data');
+      }
+      
+    } catch (error) {
+      console.error('❌ Erro ao carregar escala:', error);
+      Alert.alert('Erro', 'Não foi possível carregar a escala desta data.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const onDayPress = (day) => {
     setSelectedDate(day.dateString);
-    const escalaData = mockEscalas[day.dateString];
-    setSelectedEscala(escalaData);
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (!selectedEscala) {
-      alert('Não há escala para exportar nesta data');
+      Alert.alert('Aviso', 'Não há escala para exportar nesta data');
       return;
     }
-    console.log('Exportar escala:', selectedDate);
-    alert('Funcionalidade de exportar em desenvolvimento');
+    
+    try {
+      console.log('📄 Iniciando exportação da escala:', selectedDate);
+      setExporting(true);
+      
+      // Exportar usando o serviço
+      await ExportService.exportarEscalaPDF(selectedEscala);
+      
+    } catch (error) {
+      console.error('❌ Erro na exportação:', error);
+      Alert.alert(
+        'Erro',
+        'Não foi possível exportar a escala. Tente novamente.',
+        [{ text: 'OK', style: 'default' }]
+      );
+    } finally {
+      setExporting(false);
+    }
   };
 
   const handleCancel = () => {
@@ -112,13 +161,8 @@ const EscalaServicoScreen = ({ navigation }) => {
       selectedColor: Colors.selectedDayBackground,
       selectedTextColor: Colors.selectedDayText,
     },
-    ...Object.keys(mockEscalas).reduce((acc, date) => ({
-      ...acc,
-      [date]: {
-        marked: true,
-        dotColor: Colors.selectedDayBackground
-      }
-    }), {})
+    // Não marcar outras datas para evitar queries complexas no Firebase
+    // O usuário pode clicar em qualquer data para verificar se há escala
   };
 
   const formatDate = (date) => {
@@ -137,20 +181,34 @@ const EscalaServicoScreen = ({ navigation }) => {
     if (!selectedEscala) return null;
 
     const vtrGroups = {};
-    Object.entries(selectedEscala.pmAssignments).forEach(([pmId, assignment]) => {
-      if (assignment?.vtr) {
+    
+    // Organizar PMs por VTR a partir dos assignments
+    Object.entries(selectedEscala.pmAssignments || {}).forEach(([pmId, assignment]) => {
+      if (assignment?.vtr && assignment?.tipo === 'servico') {
         if (!vtrGroups[assignment.vtr]) {
           vtrGroups[assignment.vtr] = [];
         }
-        vtrGroups[assignment.vtr].push(assignment);
+        
+        // Buscar dados do PM na lista de selecionados
+        const pmData = selectedEscala.pmsSelecionados?.find(pm => pm.id === pmId);
+        if (pmData) {
+          vtrGroups[assignment.vtr].push({
+            ...assignment,
+            pmNome: `${pmData.posto || pmData.postoGraduacao} ${pmData.nome}`
+          });
+        }
       }
     });
+
+    if (Object.keys(vtrGroups).length === 0) {
+      return <Text style={styles.emptyText}>Nenhum PM em serviço</Text>;
+    }
 
     return Object.entries(vtrGroups).map(([vtr, assignments]) => (
       <View key={vtr} style={styles.vtrGroup}>
         <Text style={styles.vtrTitle}>#{vtr}</Text>
-        {assignments.map((assignment) => (
-          <Text key={assignment.pmId} style={styles.pmText}>{assignment.pmNome}</Text>
+        {assignments.map((assignment, index) => (
+          <Text key={index} style={styles.pmText}>{assignment.pmNome}</Text>
         ))}
       </View>
     ));
@@ -159,26 +217,31 @@ const EscalaServicoScreen = ({ navigation }) => {
   const renderDisposicao = () => {
     if (!selectedEscala) return null;
 
-    const disposicoes = [
-      { title: 'A disposição da matutina:', pms: [] },
-      { title: 'A disposição da vespertina:', pms: [] },
-      { title: 'A disposição da noturna:', pms: [] },
-      { title: 'A disposição da Base AEP:', pms: [] },
-      { title: 'A disposição do EM:', pms: [] },
-      { title: 'A disposição em Missão:', pms: [] },
-    ];
+    const disposicaoTypes = {
+      'Matutina': { title: 'A disposição da matutina:', pms: [] },
+      'Vespertina': { title: 'A disposição da vespertina:', pms: [] },
+      'Noturna': { title: 'A disposição da noturna:', pms: [] },
+      'Base AEP': { title: 'A disposição da Base AEP:', pms: [] },
+      'EM': { title: 'A disposição do EM:', pms: [] },
+      'Em Missão': { title: 'A disposição em Missão:', pms: [] },
+    };
 
-    Object.values(selectedEscala.pmAssignments)
-      .filter(assignment => assignment?.tipo === 'disposicao')
-      .forEach(assignment => {
-        const index = disposicoes.findIndex(d => 
-          d.title.toLowerCase().includes(assignment.disposicaoTipo?.toLowerCase() || ''));
-        if (index !== -1) {
-          disposicoes[index].pms.push(assignment);
+    // Buscar PMs à disposição a partir dos assignments e tipos de disposição
+    Object.entries(selectedEscala.pmAssignments || {}).forEach(([pmId, assignment]) => {
+      if (assignment?.tipo === 'disposicao') {
+        const tipoDisposicao = selectedEscala.pmDisposicaoTypes?.[pmId];
+        const pmData = selectedEscala.pmsSelecionados?.find(pm => pm.id === pmId);
+        
+        if (tipoDisposicao && pmData && disposicaoTypes[tipoDisposicao]) {
+          disposicaoTypes[tipoDisposicao].pms.push({
+            pmId,
+            pmNome: `${pmData.posto || pmData.postoGraduacao} ${pmData.nome}`
+          });
         }
-      });
+      }
+    });
 
-    return disposicoes.map((disposicao, index) => (
+    return Object.values(disposicaoTypes).map((disposicao, index) => (
       <View key={index} style={styles.disposicaoGroup}>
         <Text style={styles.disposicaoTitle}>{disposicao.title}</Text>
         {disposicao.pms.length > 0 ? (
@@ -193,35 +256,105 @@ const EscalaServicoScreen = ({ navigation }) => {
   };
 
   const renderAfastamentos = () => {
-    if (!selectedEscala) return null;
+    if (!selectedEscala || !selectedEscala.pmsAfastados) return null;
 
-    const afastamentos = [
-      { title: 'FÉRIAS:', pms: [] },
-      { title: 'LP:', pms: [] },
-      { title: 'Compensação Mensal:', pms: [] },
-      { title: 'DS:', pms: [] },
-      { title: 'Convalescença médica:', pms: [] },
-      { title: 'LTS:', pms: [] },
-      { title: 'Doação de sangue:', pms: [] },
-      { title: 'Curso:', pms: [] },
-      { title: 'EAP:', pms: [] },
-      { title: 'PAAPM:', pms: [] },
-      { title: 'Outros em Geral:', pms: [] },
-    ];
+    const tiposAfastamento = {
+      'FERIAS': { title: 'FÉRIAS:', pms: [] },
+      'LP': { title: 'LP:', pms: [] },
+      'COMPENSACAO_MENSAL': { title: 'Compensação Mensal:', pms: [] },
+      'DS': { title: 'DS:', pms: [] },
+      'CONVALESCENCA_MEDICA': { title: 'Convalescença médica:', pms: [] },
+      'LTS': { title: 'LTS:', pms: [] },
+      'DOACAO_SANGUE': { title: 'Doação de sangue:', pms: [] },
+      'CURSO': { title: 'Curso:', pms: [] },
+      'EAP': { title: 'EAP:', pms: [] },
+      'PAAPM': { title: 'PAAPM:', pms: [] },
+      'OUTROS': { title: 'Outros em Geral:', pms: [] },
+    };
 
-    Object.values(selectedEscala.pmAssignments)
-      .filter(assignment => assignment?.tipo === 'afastamento')
-      .forEach(assignment => {
-        const index = afastamentos.findIndex(a => 
-          a.title.toLowerCase().includes(assignment.afastamentoTipo?.toLowerCase() || ''));
-        if (index !== -1) {
-          afastamentos[index].pms.push(assignment);
+    // Função para mapear tipo específico de afastamento para categoria
+    const mapearTipoAfastamentoParaCategoria = (tipoAfastamento) => {
+      if (!tipoAfastamento) return 'OUTROS';
+      
+      const tipoNormalizado = tipoAfastamento.toUpperCase()
+        .replace(/[ÀÁÂÃÄÅ]/g, 'A')
+        .replace(/[ÉÈÊË]/g, 'E')
+        .replace(/[ÍÌÎÏ]/g, 'I')
+        .replace(/[ÓÒÔÕÖ]/g, 'O')
+        .replace(/[ÚÙÛÜ]/g, 'U')
+        .replace(/[Ç]/g, 'C')
+        .replace(/[\s\-_]/g, '_');
+
+      if (tipoNormalizado.includes('FERIAS')) return 'FERIAS';
+      if (tipoNormalizado.includes('LP') || tipoNormalizado.includes('LICENCA_PREMIO')) return 'LP';
+      if (tipoNormalizado.includes('COMPENSACAO') || tipoNormalizado.includes('MENSAL')) return 'COMPENSACAO_MENSAL';
+      if (tipoNormalizado.includes('DS') || tipoNormalizado.includes('DISPENSA_SERVICO')) return 'DS';
+      if (tipoNormalizado.includes('CONVALESCENCA') || tipoNormalizado.includes('MEDICA') || 
+          tipoNormalizado.includes('LICENCA_MEDICA')) return 'CONVALESCENCA_MEDICA';
+      if (tipoNormalizado.includes('LTS') || tipoNormalizado.includes('LICENCA_TRATAMENTO_SAUDE') ||
+          tipoNormalizado.includes('TRATAMENTO_SAUDE')) return 'LTS';
+      if (tipoNormalizado.includes('DOACAO') || tipoNormalizado.includes('SANGUE')) return 'DOACAO_SANGUE';
+      if (tipoNormalizado.includes('CURSO') || tipoNormalizado.includes('CAPACITACAO') ||
+          tipoNormalizado.includes('TREINAMENTO')) return 'CURSO';
+      if (tipoNormalizado.includes('EAP') || tipoNormalizado.includes('ESCOLAR')) return 'EAP';
+      if (tipoNormalizado.includes('PAAPM')) return 'PAAPM';
+      
+      return 'OUTROS';
+    };
+
+    // Função para mapear status genérico (fallback)
+    const mapearStatusParaTipo = (status) => {
+      if (!status) return 'OUTROS';
+      
+      const statusNormalizado = status.toUpperCase()
+        .replace(/[ÀÁÂÃÄÅ]/g, 'A')
+        .replace(/[ÉÈÊË]/g, 'E')
+        .replace(/[ÍÌÎÏ]/g, 'I')
+        .replace(/[ÓÒÔÕÖ]/g, 'O')
+        .replace(/[ÚÙÛÜ]/g, 'U')
+        .replace(/[Ç]/g, 'C')
+        .replace(/[\s\-_]/g, '_');
+
+      if (statusNormalizado.includes('FERIAS')) return 'FERIAS';
+      if (statusNormalizado === 'LP' || statusNormalizado.includes('LP')) return 'LP';
+      if (statusNormalizado.includes('COMPENSACAO') || statusNormalizado.includes('MENSAL')) return 'COMPENSACAO_MENSAL';
+      if (statusNormalizado === 'DS' || statusNormalizado.includes('DS')) return 'DS';
+      if (statusNormalizado.includes('CONVALESCENCA') || statusNormalizado.includes('MEDICA')) return 'CONVALESCENCA_MEDICA';
+      if (statusNormalizado === 'LTS' || statusNormalizado.includes('LTS') || 
+          statusNormalizado.includes('LICENCA_TRATAMENTO_SAUDE') ||
+          statusNormalizado.includes('LICENCA_TRATAMENTO') ||
+          statusNormalizado.includes('TRATAMENTO_SAUDE')) return 'LTS';
+      if (statusNormalizado.includes('DOACAO') || statusNormalizado.includes('SANGUE')) return 'DOACAO_SANGUE';
+      if (statusNormalizado.includes('CURSO')) return 'CURSO';
+      if (statusNormalizado.includes('EAP')) return 'EAP';
+      if (statusNormalizado.includes('PAAPM')) return 'PAAPM';
+      
+      return 'OUTROS';
+    };
+
+    // Distribuir PMs afastados nas categorias apropriadas
+    if (selectedEscala.pmsAfastados && selectedEscala.pmsAfastados.length > 0) {
+      selectedEscala.pmsAfastados.forEach(pm => {
+        let tipoAfastamento = 'OUTROS';
+        
+        // Priorizar dados específicos de afastamento se disponível
+        if (pm.afastamento && pm.afastamento.tipo) {
+          tipoAfastamento = mapearTipoAfastamentoParaCategoria(pm.afastamento.tipo);
         } else {
-          afastamentos[afastamentos.length - 1].pms.push(assignment);
+          // Fallback para status genérico
+          tipoAfastamento = mapearStatusParaTipo(pm.status);
+        }
+        
+        if (tiposAfastamento[tipoAfastamento]) {
+          tiposAfastamento[tipoAfastamento].pms.push({
+            pmId: pm.id,
+            pmNome: `${pm.posto || pm.postoGraduacao} ${pm.nome}`
+          });
         }
       });
+    }
 
-    return afastamentos.map((afastamento, index) => (
+    return Object.values(tiposAfastamento).map((afastamento, index) => (
       <View key={index} style={styles.afastamentoGroup}>
         <Text style={styles.disposicaoTitle}>{afastamento.title}</Text>
         {afastamento.pms.length > 0 ? (
@@ -236,10 +369,22 @@ const EscalaServicoScreen = ({ navigation }) => {
   };
 
   const renderEscalaDetails = () => {
+    if (loading) {
+      return (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={Colors.selectedDayBackground} />
+          <Text style={styles.loadingText}>Carregando escala...</Text>
+        </View>
+      );
+    }
+
     if (!selectedEscala) {
       return (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyText}>Nenhuma escala cadastrada para esta data</Text>
+          <Text style={styles.emptySubtext}>
+            Clique em diferentes datas no calendário para verificar se há escalas cadastradas ou crie uma nova escala.
+          </Text>
         </View>
       );
     }
@@ -251,8 +396,12 @@ const EscalaServicoScreen = ({ navigation }) => {
           <Text style={styles.subTitle}>1a CAEP - 1º PEL AEP</Text>
           <Text style={styles.dateText}>Data: {formatDate(selectedEscala.data)}</Text>
           <Text style={styles.infoText}>Turno: 07h00 às 19h00</Text>
-          <Text style={styles.infoText}>Uniforme: {selectedEscala.uniformePelotao}</Text>
-          <Text style={styles.infoText}>Instrução: {selectedEscala.instrucao}</Text>
+          <Text style={styles.infoText}>
+            Uniforme: {selectedEscala.uniformePelotao || 'Não informado'}
+          </Text>
+          <Text style={styles.infoText}>
+            Instrução: {selectedEscala.instrucao || 'Não informada'}
+          </Text>
         </View>
 
         {renderSection('Em Serviço:', 
@@ -323,9 +472,16 @@ const EscalaServicoScreen = ({ navigation }) => {
 
       <View style={styles.bottomButtonsContainer}>
         <Button
-          title="EXPORTAR"
+          title={exporting ? "EXPORTANDO..." : "EXPORTAR"}
           onPress={handleExport}
-          style={[styles.actionButton, { backgroundColor: Colors.buttonExportBackground }]}
+          disabled={exporting || !selectedEscala}
+          style={[
+            styles.actionButton, 
+            { 
+              backgroundColor: exporting || !selectedEscala ? '#999' : Colors.buttonExportBackground,
+              opacity: exporting || !selectedEscala ? 0.7 : 1 
+            }
+          ]}
           textStyle={styles.actionButtonText}
         />
         <Button
@@ -489,15 +645,31 @@ const styles = StyleSheet.create({
     color: Colors.buttonText,
     fontWeight: 'bold',
   },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: Metrics.spacingLarge,
-  },
   emptyText: {
-    color: Colors.textSecondary,
     fontSize: 16,
+    fontWeight: 'bold',
+    color: '#666',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#999',
+    textAlign: 'center',
+  },
+  loadingContainer: {
+    flex: 1,
+    padding: Metrics.spacingLarge,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#f8f9fa',
+    borderRadius: Metrics.cornerRadiusMedium,
+    marginBottom: Metrics.spacingMedium,
+  },
+  loadingText: {
+    fontSize: 16,
+    color: '#666',
+    marginTop: 12,
     textAlign: 'center',
   },
   escalaContainer: {

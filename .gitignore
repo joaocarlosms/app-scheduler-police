@@ -1,8 +1,11 @@
 # Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
 
-# dependencies
+# Dependencies
 node_modules/
-yarn.lock/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+yarn.lock
 
 # Expo
 .expo/
@@ -22,7 +25,7 @@ expo-env.d.ts
 # Metro
 .metro-health-check*
 
-# debug
+# Debug
 npm-debug.*
 yarn-debug.*
 yarn-error.*
@@ -31,8 +34,87 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
+# Local env files
 .env*.local
+.env
 
-# typescript
+# TypeScript
 *.tsbuildinfo
+
+# VS Code
+.vscode/
+
+# Android/IntelliJ
+*.iml
+.idea/
+*.hprof
+.cxx/
+*.keystore
+!debug.keystore
+.gradle/
+build/
+local.properties
+
+# iOS
+*.xcodeproj
+*.xcworkspace
+*.pbxuser
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+xcuserdata/
+*.xccheckout
+*.moved-aside
+DerivedData
+*.hmap
+*.ipa
+*.xcuserstate
+project.xcworkspace
+
+# Build artifacts (APK/AAB files gerados)
+*.aab
+*.apk
+*.ipa
+*.apks
+bundletool.jar
+apks/
+apks-signed/
+
+# Temporary files
+*.tmp
+*.temp
+*.log
+
+# OS generated files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Firebase
+.firebase/
+
+# EAS
+.easignore
+
+# Logs
+logs/
+*.log
+
+# Runtime data
+pids/
+*.pid
+*.seed
+
+# Coverage directory
+coverage/
+.nyc_output/
+
+# Optional npm cache directory
+.npm/
+
+# Optional eslint cache
+.eslintcache
+
+# Storybook build outputs
+.out/
+.storybook-out/

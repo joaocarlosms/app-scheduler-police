@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,9 +7,13 @@ import {
   FlatList,
   TouchableOpacity,
   TextInput,
+  Alert,
+  RefreshControl,
 } from 'react-native';
 import { Colors } from '../../theme/colors'; 
-import { Ionicons } from '@expo/vector-icons'; // Assuming Expo for icons
+import { Ionicons } from '@expo/vector-icons';
+import { ViaturaService } from '../../services/ViaturaService';
+import { useMaintenanceChecker } from '../../hooks/useMaintenanceChecker';
 
 const Metrics = {
   spacingSmall: 8,
@@ -20,49 +24,69 @@ const Metrics = {
   borderWidth: 1,
 };
 
-const mockVTRS = [
-  {
-    id: '1',
-    prefixo: 'VTR-001',
-    status: 'Manutenção',
-    inicio: '21/01/2025',
-    termino: '30/01/2025',
-  },
-  { id: '2', prefixo: 'VTR-002', status: 'Disponível' },
-  { id: '3', prefixo: 'VTR-003', status: 'Em Serviço' },
-  { id: '4', prefixo: 'VTR-004', status: 'Disponível' }
-];
+const formatDate = (dateString) => {
+  const date = new Date(dateString);
+  return date.toLocaleDateString('pt-BR');
+};
 
 const getStatusColor = (status) => {
-  if (status === 'Manutenção') {
-    return Colors.statusAway;
+  switch (status) {
+    case 'disponivel':
+      return Colors.statusAvailable || '#4CAF50';
+    case 'em_servico':
+      return Colors.statusOnService || '#e59e31';
+    case 'manutencao':
+      return Colors.statusAway || '#E53935';
+    case 'baixada':
+      return Colors.textSecondary || '#757575';
+    default:
+      return Colors.textSecondary || '#757575';
   }
-  if (status === 'Disponível') {
-    return Colors.statusAvailable;
+};
+
+const getStatusText = (status) => {
+  switch (status) {
+    case 'disponivel':
+      return 'Disponível';
+    case 'em_servico':
+      return 'Em Serviço';
+    case 'manutencao':
+      return 'Em Manutenção';
+    case 'baixada':
+      return 'Baixada';
+    default:
+      return status;
   }
-  if(status === 'Em Serviço')
-  return Colors.statusOnService;
 };
 
 const PatioItem = ({ item, onEdit, onDelete }) => (
   <View style={styles.card}>
     <View style={styles.cardContent}>
-      <Text style={styles.cardText}><Text style={styles.boldText}>Prefixo:</Text> {item.prefixo}</Text>
       <Text style={styles.cardText}>
-        <Text style={styles.boldText}>Status:</Text> 
-        <Text style={{ color: getStatusColor(item.status) }}> {item.status}</Text>
+        <Text style={styles.boldText}>Prefixo:</Text> {item.prefixo}
       </Text>
-      {item.status === 'Manutenção' && item.inicio && item.termino && (
-        <Text style={[styles.cardText, styles.dateText]}>
-          início - {item.inicio} término - {item.termino}
-        </Text>
+      <Text style={styles.cardText}>
+        <Text style={styles.boldText}>Placa:</Text> {item.placa}
+      </Text>
+      <Text style={[styles.cardText, { color: getStatusColor(item.status) }]}>
+        <Text style={styles.boldText}>Status:</Text> {getStatusText(item.status)}
+      </Text>
+      {item.emManutencao && item.manutencao && (
+        <>
+          <Text style={styles.cardText}>
+            <Text style={styles.boldText}>Tipo:</Text> {item.manutencao.tipo?.replace(/_/g, ' ')}
+          </Text>
+          <Text style={styles.dateText}>
+            {formatDate(item.manutencao.dataInicio)} - {formatDate(item.manutencao.dataFim)}
+          </Text>
+        </>
       )}
     </View>
     <View style={styles.cardActions}>
       <TouchableOpacity style={styles.iconButton} onPress={() => onEdit(item)}>
         <Ionicons name="pencil" size={24} color={Colors.primary} />
       </TouchableOpacity>
-      <TouchableOpacity style={styles.iconButton} onPress={() => onDelete(item.id)}>
+      <TouchableOpacity style={styles.iconButton} onPress={() => onDelete(item)}>
         <Ionicons name="trash" size={24} color={Colors.danger} />
       </TouchableOpacity>
     </View>
@@ -71,6 +95,64 @@ const PatioItem = ({ item, onEdit, onDelete }) => (
 
 const PatioListScreen = ({ navigation }) => {
   const [searchText, setSearchText] = useState('');
+  const [viaturas, setViaturas] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  
+  // Hook para verificação automática de manutenções
+  const { maintenancesEndingSoon, checkMaintenances } = useMaintenanceChecker();
+
+  const loadViaturas = async () => {
+    try {
+      setLoading(true);
+      const data = await ViaturaService.getAllViaturas();
+      setViaturas(data);
+    } catch (error) {
+      console.error('Erro ao carregar viaturas:', error);
+      Alert.alert('Erro', 'Não foi possível carregar a lista de viaturas.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadViaturas();
+    setRefreshing(false);
+  };
+
+  useEffect(() => {
+    loadViaturas();
+
+    const unsubscribe = navigation.addListener('focus', () => {
+      loadViaturas();
+    });
+
+    return unsubscribe;
+  }, [navigation]);
+
+  // Mostrar alerta quando há manutenções terminando em breve
+  useEffect(() => {
+    if (maintenancesEndingSoon.length > 0) {
+      const message = maintenancesEndingSoon.length === 1 
+        ? `A viatura ${maintenancesEndingSoon[0].prefixo} tem manutenção terminando em breve.`
+        : `${maintenancesEndingSoon.length} viaturas têm manutenção terminando em breve.`;
+      
+      Alert.alert(
+        '⚠️ Manutenções Terminando',
+        message,
+        [
+          { text: 'OK', style: 'default' },
+          { 
+            text: 'Ver Detalhes', 
+            onPress: () => {
+              console.log('Manutenções terminando:', maintenancesEndingSoon);
+            }
+          }
+        ]
+      );
+    }
+  }, [maintenancesEndingSoon]);
 
   const handleAddViatura = () => {
     navigation.navigate('CadastrarPatio');
@@ -80,14 +162,43 @@ const PatioListScreen = ({ navigation }) => {
     navigation.navigate('CadastrarPatio', { vtrData: viatura });
   };
 
-  const handleDeleteViatura = (id) => {
-    // Aqui você implementaria a lógica de deleção
-    console.log('Deletar viatura:', id);
+  const handleDeleteViatura = (viatura) => {
+    Alert.alert(
+      'Confirmar Exclusão',
+      `Deseja realmente excluir a viatura ${viatura.prefixo}?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { 
+          text: 'Excluir', 
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await ViaturaService.deleteViatura(viatura.id);
+              loadViaturas();
+              Alert.alert('Sucesso', 'Viatura excluída com sucesso!');
+            } catch (error) {
+              Alert.alert('Erro', 'Não foi possível excluir a viatura.');
+            }
+          }
+        },
+      ]
+    );
   };
 
-  // Filter logic based on searchText (simple example)
-  const filteredVTRS = mockVTRS.filter(vtr => 
-    vtr.prefixo.toLowerCase().includes(searchText.toLowerCase())
+  const handleCheckMaintenances = async () => {
+    try {
+      await checkMaintenances();
+      loadViaturas(); // Recarregar após verificação
+      Alert.alert('Sucesso', 'Verificação de manutenções realizada!');
+    } catch (error) {
+      Alert.alert('Erro', 'Erro ao verificar manutenções.');
+    }
+  };
+
+  // Filter logic based on searchText
+  const filteredVTRS = viaturas.filter(vtr => 
+    vtr.prefixo.toLowerCase().includes(searchText.toLowerCase()) ||
+    vtr.placa.toLowerCase().includes(searchText.toLowerCase())
   );
 
   const renderItem = ({ item }) => (
@@ -105,31 +216,58 @@ const PatioListScreen = ({ navigation }) => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        {/* Add Title */} 
-        <Text style={styles.title}>Escala do Pátio:</Text>
+        {/* Header com título e botões */}
+        <View style={styles.header}>
+          <Text style={styles.title}>Pátio de Viaturas</Text>
+          <View style={styles.headerButtons}>
+            <TouchableOpacity 
+              style={styles.checkButton} 
+              onPress={handleCheckMaintenances}
+            >
+              <Ionicons name="refresh" size={20} color={Colors.textOnPrimary} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.addButton} onPress={handleAddViatura}>
+              <Ionicons name="add" size={24} color={Colors.textOnPrimary} />
+            </TouchableOpacity>
+          </View>
+        </View>
 
-        {/* Search Bar and Add Button */} 
+        {/* Banner de aviso para manutenções terminando */}
+        {maintenancesEndingSoon.length > 0 && (
+          <View style={styles.warningBanner}>
+            <Ionicons name="warning" size={20} color={Colors.statusAway} />
+            <Text style={styles.warningText}>
+              {maintenancesEndingSoon.length} manutenção(ões) terminando em breve
+            </Text>
+          </View>
+        )}
+
+        {/* Search Bar */} 
         <View style={styles.searchContainer}>
           <View style={styles.searchBar}>
             <TextInput 
               style={styles.searchInput}
-              placeholder="Pesquisar prefixo da VTR"
+              placeholder="Pesquisar prefixo ou placa da VTR"
               placeholderTextColor={Colors.textHint}
               value={searchText}
               onChangeText={setSearchText}
             />
             <Ionicons name="search" size={20} color={Colors.textHint} style={styles.searchIcon} />
           </View>
-          <TouchableOpacity style={styles.addButton} onPress={handleAddViatura}>
-            <Ionicons name="add" size={30} color={Colors.buttonText} />
-          </TouchableOpacity>
         </View>
 
         <FlatList
-          data={filteredVTRS} //
+          data={filteredVTRS}
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContainer}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={[Colors.primary]}
+            />
+          }
         />
       </View>
     </SafeAreaView>
@@ -150,7 +288,41 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: 'bold',
     color: Colors.textPrimary,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: Metrics.spacingMedium,
+  },
+  headerButtons: {
+    flexDirection: 'row',
+  },
+  checkButton: {
+    backgroundColor: Colors.primary,
+    borderRadius: Metrics.cornerRadiusSmall,
+    padding: 8,
+    marginRight: 8,
+  },
+  addButton: {
+    backgroundColor: Colors.primary,
+    borderRadius: Metrics.cornerRadiusSmall,
+    padding: 8,
+  },
+  warningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF3CD',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 16,
+    borderLeftWidth: 4,
+    borderLeftColor: Colors.statusAway,
+  },
+  warningText: {
+    marginLeft: 8,
+    color: '#856404',
+    fontWeight: '500',
   },
   searchContainer: {
     flexDirection: 'row',
@@ -166,7 +338,7 @@ const styles = StyleSheet.create({
     borderWidth: Metrics.borderWidth,
     borderColor: Colors.border,
     paddingHorizontal: Metrics.spacingSmall,
-    height: 45, // Adjust height to match prototype
+    height: 45,
   },
   searchInput: {
     flex: 1,
@@ -178,23 +350,18 @@ const styles = StyleSheet.create({
     marginLeft: Metrics.spacingSmall,
   },
   addButton: {
-    backgroundColor: Colors.buttonBackground,
+    backgroundColor: Colors.primary,
     borderRadius: Metrics.cornerRadiusSmall,
-    padding: Metrics.spacingSmall,
-    marginLeft: Metrics.spacingSmall,
-    justifyContent: 'center',
-    alignItems: 'center',
-    height: 45, // Match search bar height
-    width: 45, // Make it square
+    padding: 8,
   },
   listContainer: {
     paddingBottom: Metrics.spacingLarge,
   },
   card: {
-    backgroundColor: Colors.cardBackground,
+    backgroundColor: Colors.surface,
     borderRadius: Metrics.cornerRadiusMedium,
     borderWidth: Metrics.borderWidth,
-    borderColor: Colors.border,
+    borderColor: Colors.textHint,
     marginBottom: Metrics.spacingMedium,
     flexDirection: 'row',
     justifyContent: 'space-between',

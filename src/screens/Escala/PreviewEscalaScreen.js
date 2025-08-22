@@ -12,10 +12,10 @@ import { Metrics } from '../../theme/dimensions';
 
 const PreviewEscalaScreen = ({ route, navigation }) => {
   const { escalaData } = route.params;
-  const { data, instrucao, uniformePelotao, pmAssignments } = escalaData;
+  const { data, instrucao, uniformePelotao, pmAssignments, pmDisposicaoTypes, pmsAfastados = [] } = escalaData;
 
   const formatDate = (date) => {
-    const d = new Date(date);
+    const d = typeof date === 'string' ? new Date(date) : date;
     return d.toLocaleDateString('pt-BR');
   };
 
@@ -29,7 +29,7 @@ const PreviewEscalaScreen = ({ route, navigation }) => {
   const renderEmServico = () => {
     const vtrGroups = {};
     Object.entries(pmAssignments).forEach(([pmId, assignment]) => {
-      if (assignment?.vtr) {
+      if (assignment?.vtr && assignment?.tipo === 'servico') {
         if (!vtrGroups[assignment.vtr]) {
           vtrGroups[assignment.vtr] = [];
         }
@@ -41,38 +41,49 @@ const PreviewEscalaScreen = ({ route, navigation }) => {
       <View key={vtr} style={styles.vtrGroup}>
         <Text style={styles.vtrTitle}>#{vtr}</Text>
         {assignments.map((assignment, idx) => (
-          <Text key={idx} style={styles.pmText}>{assignment.pmNome}</Text>
+          <Text key={idx} style={styles.pmText}>
+            {assignment.pmPosto} {assignment.pmNome}
+          </Text>
         ))}
       </View>
     ));
   };
 
   const renderDisposicao = () => {
-    const disposicoes = [
-      { title: 'A disposição da matutina:', pms: [] },
-      { title: 'A disposição da vespertina:', pms: [] },
-      { title: 'A disposição da noturna:', pms: [] },
-      { title: 'A disposição da Base AEP:', pms: [] },
-      { title: 'A disposição do EM:', pms: [] },
-      { title: 'A disposição em Missão:', pms: [] },
-    ];
+    const disposicoes = {
+      'Matutina': { title: 'A disposição da matutina:', pms: [] },
+      'Vespertina': { title: 'A disposição da vespertina:', pms: [] },
+      'Noturna': { title: 'A disposição da noturna:', pms: [] },
+      'Base AEP': { title: 'A disposição da Base AEP:', pms: [] },
+      'EM': { title: 'A disposição do EM:', pms: [] },
+      'Em Missão': { title: 'A disposição em Missão:', pms: [] },
+    };
 
+    // Mapear PMs às suas respectivas categorias de disposição
     Object.entries(pmAssignments)
       .filter(([_, assignment]) => assignment?.tipo === 'disposicao')
-      .forEach(([_, assignment]) => {
-        // Por enquanto, vamos adicionar todos na primeira categoria
-        // Você pode adicionar um campo 'tipoDisposicao' no assignment depois
-        disposicoes[0].pms.push(assignment);
+      .forEach(([pmId, assignment]) => {
+        const tipoDisposicao = pmDisposicaoTypes[pmId] || 'Matutina';
+        console.log(`🎯 PM ${assignment.pmNome} - Tipo disposição: "${tipoDisposicao}"`);
+        if (disposicoes[tipoDisposicao]) {
+          disposicoes[tipoDisposicao].pms.push(assignment);
+          console.log(`✅ Adicionado à categoria: ${tipoDisposicao}`);
+        } else {
+          console.log(`❌ Categoria "${tipoDisposicao}" não encontrada, adicionando à Matutina`);
+          disposicoes['Matutina'].pms.push(assignment);
+        }
       });
 
     return (
       <>
-        {disposicoes.map((disposicao, index) => (
+        {Object.values(disposicoes).map((disposicao, index) => (
           <View key={index} style={styles.disposicaoGroup}>
             <Text style={styles.disposicaoTitle}>{disposicao.title}</Text>
             {disposicao.pms.length > 0 ? (
               disposicao.pms.map((pm) => (
-                <Text key={pm.pmId} style={styles.pmText}>{pm.pmNome}</Text>
+                <Text key={pm.pmId} style={styles.pmText}>
+                  {pm.pmPosto} {pm.pmNome}
+                </Text>
               ))
             ) : (
               <Text style={styles.emptyText}>Nenhum PM</Text>
@@ -84,28 +95,193 @@ const PreviewEscalaScreen = ({ route, navigation }) => {
   };
 
   const renderAfastamentos = () => {
-    const afastamentos = [
-      { title: 'FÉRIAS:', pms: [] },
-      { title: 'LP:', pms: [] },
-      { title: 'Compensação Mensal:', pms: [] },
-      { title: 'DS:', pms: [] },
-      { title: 'Convalescença médica:', pms: [] },
-      { title: 'LTS:', pms: [] },
-      { title: 'Doação de sangue:', pms: [] },
-      { title: 'Curso:', pms: [] },
-      { title: 'EAP:', pms: [] },
-      { title: 'PAAPM:', pms: [] },
-      { title: 'Outros em Geral:', pms: [] },
-    ];
+    // Mapeamento dos tipos de afastamento - adaptável conforme os status do sistema
+    const tiposAfastamento = {
+      'FERIAS': { title: 'FÉRIAS:', pms: [] },
+      'LP': { title: 'LP:', pms: [] },
+      'COMPENSACAO_MENSAL': { title: 'Compensação Mensal:', pms: [] },
+      'DS': { title: 'DS:', pms: [] },
+      'CONVALESCENCA_MEDICA': { title: 'Convalescença médica:', pms: [] },
+      'LTS': { title: 'LTS:', pms: [] },
+      'DOACAO_SANGUE': { title: 'Doação de sangue:', pms: [] },
+      'CURSO': { title: 'Curso:', pms: [] },
+      'EAP': { title: 'EAP:', pms: [] },
+      'PAAPM': { title: 'PAAPM:', pms: [] },
+      'OUTROS': { title: 'Outros em Geral:', pms: [] },
+    };
+
+    // Função para mapear tipo de afastamento específico para categoria
+    const mapearTipoAfastamentoParaCategoria = (tipoAfastamento) => {
+      if (!tipoAfastamento) return 'OUTROS';
+      
+      const tipoNormalizado = tipoAfastamento.toUpperCase()
+        .replace(/[ÀÁÂÃÄÅ]/g, 'A')
+        .replace(/[ÉÈÊË]/g, 'E')
+        .replace(/[ÍÌÎÏ]/g, 'I')
+        .replace(/[ÓÒÔÕÖ]/g, 'O')
+        .replace(/[ÚÙÛÜ]/g, 'U')
+        .replace(/[Ç]/g, 'C')
+        .replace(/[\s\-_]/g, '_');
+
+      console.log(`🔍 Mapeando tipo de afastamento: "${tipoAfastamento}" -> "${tipoNormalizado}"`);
+
+      // Mapeamentos específicos baseados nos tipos de afastamento do sistema
+      if (tipoNormalizado.includes('FERIAS')) {
+        console.log(`✅ Mapeado para FERIAS`);
+        return 'FERIAS';
+      }
+      if (tipoNormalizado.includes('LP') || tipoNormalizado.includes('LICENCA_PREMIO')) {
+        console.log(`✅ Mapeado para LP`);
+        return 'LP';
+      }
+      if (tipoNormalizado.includes('COMPENSACAO') || tipoNormalizado.includes('MENSAL')) {
+        console.log(`✅ Mapeado para COMPENSACAO_MENSAL`);
+        return 'COMPENSACAO_MENSAL';
+      }
+      if (tipoNormalizado.includes('DS') || tipoNormalizado.includes('DISPENSA_SERVICO')) {
+        console.log(`✅ Mapeado para DS`);
+        return 'DS';
+      }
+      if (tipoNormalizado.includes('CONVALESCENCA') || tipoNormalizado.includes('MEDICA') || 
+          tipoNormalizado.includes('LICENCA_MEDICA')) {
+        console.log(`✅ Mapeado para CONVALESCENCA_MEDICA`);
+        return 'CONVALESCENCA_MEDICA';
+      }
+      if (tipoNormalizado.includes('LTS') || tipoNormalizado.includes('LICENCA_TRATAMENTO_SAUDE') ||
+          tipoNormalizado.includes('TRATAMENTO_SAUDE')) {
+        console.log(`✅ Mapeado para LTS`);
+        return 'LTS';
+      }
+      if (tipoNormalizado.includes('DOACAO') || tipoNormalizado.includes('SANGUE')) {
+        console.log(`✅ Mapeado para DOACAO_SANGUE`);
+        return 'DOACAO_SANGUE';
+      }
+      if (tipoNormalizado.includes('CURSO') || tipoNormalizado.includes('CAPACITACAO') ||
+          tipoNormalizado.includes('TREINAMENTO')) {
+        console.log(`✅ Mapeado para CURSO`);
+        return 'CURSO';
+      }
+      if (tipoNormalizado.includes('EAP') || tipoNormalizado.includes('ESCOLAR')) {
+        console.log(`✅ Mapeado para EAP`);
+        return 'EAP';
+      }
+      if (tipoNormalizado.includes('PAAPM')) {
+        console.log(`✅ Mapeado para PAAPM`);
+        return 'PAAPM';
+      }
+
+      console.log(`❌ Tipo de afastamento "${tipoAfastamento}" não mapeado, indo para OUTROS`);
+      return 'OUTROS';
+    };
+
+    // Função para mapear status genérico (fallback)
+    const mapearStatusParaTipo = (status) => {
+      if (!status) return 'OUTROS';
+      
+      const statusNormalizado = status.toUpperCase()
+        .replace(/[ÀÁÂÃÄÅ]/g, 'A')
+        .replace(/[ÉÈÊË]/g, 'E')
+        .replace(/[ÍÌÎÏ]/g, 'I')
+        .replace(/[ÓÒÔÕÖ]/g, 'O')
+        .replace(/[ÚÙÛÜ]/g, 'U')
+        .replace(/[Ç]/g, 'C')
+        .replace(/[\s\-_]/g, '_');
+
+      console.log(`🔍 Mapeando status: "${status}" -> "${statusNormalizado}"`);
+
+      // Mapeamentos específicos - ordem importa!
+      if (statusNormalizado.includes('FERIAS') || statusNormalizado.includes('FERIAS')) {
+        console.log(`✅ Mapeado para FERIAS`);
+        return 'FERIAS';
+      }
+      if (statusNormalizado === 'LP' || statusNormalizado.includes('LP')) {
+        console.log(`✅ Mapeado para LP`);
+        return 'LP';
+      }
+      if (statusNormalizado.includes('COMPENSACAO') || statusNormalizado.includes('MENSAL')) {
+        console.log(`✅ Mapeado para COMPENSACAO_MENSAL`);
+        return 'COMPENSACAO_MENSAL';
+      }
+      if (statusNormalizado === 'DS' || statusNormalizado.includes('DS')) {
+        console.log(`✅ Mapeado para DS`);
+        return 'DS';
+      }
+      if (statusNormalizado.includes('CONVALESCENCA') || statusNormalizado.includes('MEDICA')) {
+        console.log(`✅ Mapeado para CONVALESCENCA_MEDICA`);
+        return 'CONVALESCENCA_MEDICA';
+      }
+      if (statusNormalizado === 'LTS' || statusNormalizado.includes('LTS') || 
+          statusNormalizado.includes('LICENCA_TRATAMENTO_SAUDE') ||
+          statusNormalizado.includes('LICENCA_TRATAMENTO') ||
+          statusNormalizado.includes('TRATAMENTO_SAUDE')) {
+        console.log(`✅ Mapeado para LTS`);
+        return 'LTS';
+      }
+      if (statusNormalizado.includes('DOACAO') || statusNormalizado.includes('SANGUE')) {
+        console.log(`✅ Mapeado para DOACAO_SANGUE`);
+        return 'DOACAO_SANGUE';
+      }
+      if (statusNormalizado.includes('CURSO')) {
+        console.log(`✅ Mapeado para CURSO`);
+        return 'CURSO';
+      }
+      if (statusNormalizado.includes('EAP')) {
+        console.log(`✅ Mapeado para EAP`);
+        return 'EAP';
+      }
+      if (statusNormalizado.includes('PAAPM')) {
+        console.log(`✅ Mapeado para PAAPM`);
+        return 'PAAPM';
+      }
+      // Mapeamentos genéricos para afastamentos
+      if (statusNormalizado.includes('AFASTAMENTO') || statusNormalizado.includes('AFASTADO')) {
+        console.log(`✅ Mapeado para OUTROS (afastamento genérico)`);
+        return 'OUTROS';
+      }
+
+      console.log(`❌ Status "${status}" não mapeado, indo para OUTROS`);
+      return 'OUTROS';
+    };
+
+    // Distribuir PMs afastados nas categorias apropriadas
+    if (pmsAfastados && pmsAfastados.length > 0) {
+      console.log('📋 Distribuindo PMs afastados por categoria...');
+      pmsAfastados.forEach(pm => {
+        let tipoAfastamento = 'OUTROS';
+        
+        // Priorizar dados específicos de afastamento se disponível
+        if (pm.afastamento && pm.afastamento.tipo) {
+          tipoAfastamento = mapearTipoAfastamentoParaCategoria(pm.afastamento.tipo);
+          console.log(`👮 ${pm.nome} - Afastamento específico: "${pm.afastamento.tipo}" -> Categoria: ${tipoAfastamento}`);
+        } else {
+          // Fallback para status genérico
+          tipoAfastamento = mapearStatusParaTipo(pm.status);
+          console.log(`👮 ${pm.nome} - Status genérico: "${pm.status}" -> Categoria: ${tipoAfastamento}`);
+        }
+        
+        if (tiposAfastamento[tipoAfastamento]) {
+          tiposAfastamento[tipoAfastamento].pms.push(pm);
+        }
+      });
+      
+      // Log final das categorias
+      Object.entries(tiposAfastamento).forEach(([categoria, data]) => {
+        if (data.pms.length > 0) {
+          console.log(`📁 ${categoria}: ${data.pms.length} PMs - ${data.pms.map(pm => pm.nome).join(', ')}`);
+        }
+      });
+    }
 
     return (
       <>
-        {afastamentos.map((afastamento, index) => (
+        {Object.values(tiposAfastamento).map((afastamento, index) => (
           <View key={index} style={styles.afastamentoGroup}>
             <Text style={styles.disposicaoTitle}>{afastamento.title}</Text>
             {afastamento.pms.length > 0 ? (
               afastamento.pms.map((pm) => (
-                <Text key={pm.pmId} style={styles.pmText}>{pm.pmNome}</Text>
+                <Text key={pm.id} style={styles.pmText}>
+                  {pm.posto || pm.postoGraduacao} {pm.nome}
+                </Text>
               ))
             ) : (
               <Text style={styles.emptyText}>Nenhum PM</Text>
@@ -117,20 +293,84 @@ const PreviewEscalaScreen = ({ route, navigation }) => {
   };
 
   const renderCompensacaoHoras = () => {
+    // Buscar PMs em missão de patrulhamento
+    const pmsMissao = Object.entries(pmAssignments)
+      .filter(([pmId, assignment]) => 
+        assignment?.tipo === 'disposicao' && pmDisposicaoTypes[pmId] === 'Em Missão'
+      )
+      .map(([_, assignment]) => assignment);
+
+    console.log(`🎯 PMs em missão encontrados: ${pmsMissao.length}`);
+    pmsMissao.forEach(pm => {
+      console.log(`   - ${pm.pmPosto} ${pm.pmNome}`);
+    });
+
     return (
       <View style={styles.compensacaoGroup}>
         <Text style={styles.compensacaoTitle}>Missão de Patrulhamento:</Text>
-        <Text style={styles.compensacaoText}>Nenhum</Text>
+        {pmsMissao.length > 0 ? (
+          pmsMissao.map((pm, index) => (
+            <Text key={index} style={styles.compensacaoText}>
+              {pm.pmPosto} {pm.pmNome}
+            </Text>
+          ))
+        ) : (
+          <Text style={styles.compensacaoText}>Nenhum</Text>
+        )}
       </View>
     );
   };
 
   const renderMapaForca = () => {
+    // Função para mapear posto/graduação para categoria do mapa de força
+    const mapearPostoParaCategoria = (posto) => {
+      if (!posto) return 'Cb/Sd';
+      
+      const postoLower = posto.toLowerCase();
+      
+      // Oficiais
+      if (postoLower.includes('ten') || postoLower.includes('cap') || 
+          postoLower.includes('maj') || postoLower.includes('cel') ||
+          postoLower.includes('aspirante')) {
+        return 'Oficial';
+      }
+      
+      // Subtenentes e Sargentos
+      if (postoLower.includes('subten') || postoLower.includes('sgt') ||
+          postoLower.includes('sargento') || postoLower.includes('subtenente')) {
+        return 'Subten/Sgt';
+      }
+      
+      // Cabos e Soldados (padrão)
+      return 'Cb/Sd';
+    };
+
+    // Contar PMs por categoria
+    const contadores = {
+      'Oficial': 0,
+      'Subten/Sgt': 0,
+      'Cb/Sd': 0
+    };
+
+    // Contar VTRs únicos
+    const vtrsUnicas = new Set();
+
+    Object.values(pmAssignments).forEach(assignment => {
+      // Contar por posto/graduação
+      const categoria = mapearPostoParaCategoria(assignment.pmPosto);
+      contadores[categoria]++;
+
+      // Contar VTRs
+      if (assignment.vtr) {
+        vtrsUnicas.add(assignment.vtr);
+      }
+    });
+
     const efetivo = [
-      { categoria: 'VTR', quantidade: '03' },
-      { categoria: 'Oficial', quantidade: '02' },
-      { categoria: 'Subten/Sgt', quantidade: '02' },
-      { categoria: 'Cb/Sd', quantidade: '02' },
+      { categoria: 'VTR', quantidade: vtrsUnicas.size.toString().padStart(2, '0') },
+      { categoria: 'Oficial', quantidade: contadores['Oficial'].toString().padStart(2, '0') },
+      { categoria: 'Subten/Sgt', quantidade: contadores['Subten/Sgt'].toString().padStart(2, '0') },
+      { categoria: 'Cb/Sd', quantidade: contadores['Cb/Sd'].toString().padStart(2, '0') },
     ];
 
     return (

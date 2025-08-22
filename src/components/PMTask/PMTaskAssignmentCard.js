@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import { Colors } from '../../theme/colors';
 
-const PMTaskAssignmentCard = ({ pm, onSave, currentAssignment }) => {
+const PMTaskAssignmentCard = ({ pm, onSave, currentAssignment, onDisposicaoSelect }) => {
   const [selectedType, setSelectedType] = useState('servico');
   const [selectedVtr, setSelectedVtr] = useState('');
   const [selectedFunction, setSelectedFunction] = useState('');
@@ -112,7 +112,20 @@ const PMTaskAssignmentCard = ({ pm, onSave, currentAssignment }) => {
         ]}
         onPress={() => {
           setSelectedType('disposicao');
-          handleSave('', '');
+          // Chama o callback para notificar que foi selecionado À Disposição
+          if (onDisposicaoSelect) {
+            onDisposicaoSelect(pm.id);
+          }
+          // Salva a atribuição como À Disposição
+          const assignment = {
+            tipo: 'disposicao',
+            vtr: '',
+            funcao: '',
+            pmId: pm.id,
+            pmNome: pm.nome,
+            pmPosto: pm.posto
+          };
+          onSave(pm.id, assignment);
         }}
       >
         <Text style={[

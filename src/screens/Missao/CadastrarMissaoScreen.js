@@ -7,23 +7,33 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  TouchableOpacity, // Import TouchableOpacity
+  TouchableOpacity,
+  Alert,
 } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
 import Button from '../../components/common/Button';
 import StandardTextInput from '../../components/common/TextInput';
+import Select from '../../components/common/Select';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Colors } from '../../theme/colors';
 import { Metrics } from '../../theme/dimensions';
+import { MissaoService } from '../../services/MissaoService';
 
 const CadastrarMissaoScreen = ({ route, navigation }) => {
   const missaoData = route.params?.missaoData;
   
+  console.log('📄 Dados recebidos para edição:', missaoData);
+  
   const [nome, setNome] = useState(missaoData?.nome || '');
   const [descricao, setDescricao] = useState(missaoData?.descricao || '');
   const [local, setLocal] = useState(missaoData?.local || '');
-  const [dataInicio, setDataInicio] = useState(missaoData?.inicio ? new Date(missaoData.inicio) : null);
-  const [dataTermino, setDataTermino] = useState(missaoData?.termino ? new Date(missaoData.termino) : null);
+  const [dataInicio, setDataInicio] = useState(
+    missaoData?.inicio ? new Date(missaoData.inicio) : 
+    missaoData?.dataInicio ? new Date(missaoData.dataInicio) : null
+  );
+  const [dataTermino, setDataTermino] = useState(
+    missaoData?.termino ? new Date(missaoData.termino) : 
+    missaoData?.dataTermino ? new Date(missaoData.dataTermino) : null
+  );
   const [status, setStatus] = useState(missaoData?.status || 'planejada');
   const [loading, setLoading] = useState(false);
 
@@ -53,7 +63,7 @@ const CadastrarMissaoScreen = ({ route, navigation }) => {
 
   const showTerminoDatepicker = () => {
     if (!dataInicio) {
-      alert('Por favor, selecione a data de início primeiro.');
+      Alert.alert('Atenção', 'Por favor, selecione a data de início primeiro.');
       return;
     }
     setShowTerminoPicker(true);
@@ -66,32 +76,62 @@ const CadastrarMissaoScreen = ({ route, navigation }) => {
     { label: 'Cancelada', value: 'cancelada' }
   ];
 
-  const handleSave = () => {
-    if (!nome || !descricao || !local || !dataInicio || !dataTermino) {
-      alert('Por favor, preencha todos os campos obrigatórios.');
-      return;
-    }
+  const handleSave = async () => {
+    try {
+      console.log('🔍 Iniciando validações...');
+      console.log('Nome:', nome);
+      console.log('Data Início:', dataInicio);
+      console.log('Data Término:', dataTermino);
+      
+      if (!nome || !dataInicio || !dataTermino) {
+        Alert.alert('Erro', 'Por favor, preencha os campos obrigatórios: Nome, Data de Início e Data de Término.');
+        return;
+      }
 
-    if (dataTermino < dataInicio) {
-      alert('A data de término não pode ser anterior à data de início.');
-      return;
-    }
+      if (dataTermino < dataInicio) {
+        Alert.alert('Erro', 'A data de término não pode ser anterior à data de início.');
+        return;
+      }
 
-    setLoading(true);
-    const missaoData = {
-      nome,
-      descricao,
-      local,
-      inicio: dataInicio.toISOString(),
-      termino: dataTermino.toISOString(),
-      status
-    };
+      setLoading(true);
+      console.log('🚀 Iniciando cadastro de missão...');
 
-    console.log('Salvando Missão:', missaoData);
-    setTimeout(() => {
-      setLoading(false);
+      const missaoDataToSave = {
+        nome,
+        descricao: descricao || '',
+        local: local || '',
+        dataInicio: dataInicio.toISOString(),
+        dataTermino: dataTermino.toISOString(),
+        status
+      };
+
+      console.log('📊 Dados da missão completos:', JSON.stringify(missaoDataToSave, null, 2));
+
+      if (missaoData?.id) {
+        console.log('✏️ Atualizando missão existente...');
+        await MissaoService.updateMissao(missaoData.id, missaoDataToSave);
+        Alert.alert('Sucesso', 'Missão atualizada com sucesso!');
+      } else {
+        console.log('➕ Criando nova missão...');
+        const result = await MissaoService.createMissao(missaoDataToSave);
+        console.log('✅ Missão criada com sucesso:', result);
+        Alert.alert('Sucesso', 'Missão cadastrada com sucesso!');
+        
+        // Limpar formulário após criar nova missão
+        setNome('');
+        setDescricao('');
+        setLocal('');
+        setDataInicio(null);
+        setDataTermino(null);
+        setStatus('planejada');
+      }
       navigation.goBack();
-    }, 1500);
+    } catch (error) {
+      console.error('❌ Erro ao cadastrar missão:', error);
+      Alert.alert('Erro', error.message || 'Erro ao cadastrar missão');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleCancel = () => {
@@ -109,8 +149,14 @@ const CadastrarMissaoScreen = ({ route, navigation }) => {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.container}
       >
-        <ScrollView contentContainerStyle={styles.scrollContainer}>
-          <Text style={styles.title}>Cadastrar nova Missão:</Text>
+        <ScrollView 
+          contentContainerStyle={styles.scrollContainer}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Text style={styles.title}>
+            {missaoData ? 'Editar Missão' : 'Cadastrar Nova Missão'}
+          </Text>
 
           <StandardTextInput
             label="Nome da Missão"
@@ -121,7 +167,7 @@ const CadastrarMissaoScreen = ({ route, navigation }) => {
           />
 
           <StandardTextInput
-            label="Descrição"
+            label="Descrição (Opcional)"
             value={descricao}
             onChangeText={setDescricao}
             placeholder="Digite a descrição da missão"
@@ -131,31 +177,24 @@ const CadastrarMissaoScreen = ({ route, navigation }) => {
           />
 
           <StandardTextInput
-            label="Local"
+            label="Local (Opcional)"
             value={local}
             onChangeText={setLocal}
             placeholder="Digite o local da missão"
             style={styles.inputSpacing}
           />
 
-          <View style={styles.pickerContainer}>
-            <Text style={styles.label}>Status da Missão</Text>
-            <View style={styles.pickerWrapper}>
-              <Picker
-                selectedValue={status}
-                onValueChange={setStatus}
-                style={styles.picker}
-              >
-                {statusOptions.map((option) => (
-                  <Picker.Item 
-                    key={option.value} 
-                    label={option.label} 
-                    value={option.value}
-                  />
-                ))}
-              </Picker>
-            </View>
-          </View>
+          {/* Select para Status */}
+          <Select
+            label="Status da Missão"
+            value={status}
+            onValueChange={(value) => {
+              console.log('Status selecionado:', value);
+              setStatus(value);
+            }}
+            options={statusOptions}
+            placeholder="Selecione o status"
+          />
 
           {/* Data de Início Input */}
           <View style={styles.inputSpacing}> 
@@ -168,11 +207,10 @@ const CadastrarMissaoScreen = ({ route, navigation }) => {
             {showInicioPicker && (
               <DateTimePicker
                 testID="inicioDateTimePicker"
-                value={dataInicio || new Date()} // Default to today if null
+                value={dataInicio || new Date()}
                 mode="date"
                 display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                 onChange={onChangeInicio}
-                // minimumDate={new Date()} // Optional: Prevent selecting past dates
               />
             )}
           </View>
@@ -188,11 +226,11 @@ const CadastrarMissaoScreen = ({ route, navigation }) => {
             {showTerminoPicker && (
               <DateTimePicker
                 testID="terminoDateTimePicker"
-                value={dataTermino || dataInicio || new Date()} // Default to start date or today
+                value={dataTermino || dataInicio || new Date()}
                 mode="date"
                 display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                 onChange={onChangeTermino}
-                minimumDate={dataInicio || undefined} // Prevent selecting date before start date
+                minimumDate={dataInicio || undefined}
               />
             )}
           </View>
@@ -206,12 +244,12 @@ const CadastrarMissaoScreen = ({ route, navigation }) => {
               disabled={loading}
             />
             <Button
-              title="Salvar"
+              title={loading ? (missaoData ? "Atualizando..." : "Salvando...") : (missaoData ? "Atualizar" : "Salvar")}
               onPress={handleSave}
               type="success"
               style={styles.button}
               loading={loading}
-              disabled={loading || !nome || !dataInicio || !dataTermino} // Disable if fields missing
+              disabled={loading || !nome || !dataInicio || !dataTermino}
             />
           </View>
         </ScrollView>
@@ -241,7 +279,7 @@ const styles = StyleSheet.create({
     marginTop: Metrics.spacingSmall,
   },
   inputSpacing: {
-      marginBottom: Metrics.spacingMedium, // Add space below inputs/date pickers
+    marginBottom: Metrics.spacingMedium,
   },
   label: {
     fontSize: 14,
@@ -263,7 +301,7 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
   },
   datePlaceholder: {
-      color: Colors.textHint,
+    color: Colors.textHint,
   },
   buttonContainer: {
     flexDirection: 'row',
@@ -274,21 +312,6 @@ const styles = StyleSheet.create({
   button: {
     flex: 1,
     marginHorizontal: Metrics.spacingSmall,
-  },
-  pickerContainer: {
-    marginBottom: Metrics.spacingMedium,
-  },
-  pickerWrapper: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Metrics.cornerRadiusSmall,
-    backgroundColor: Colors.inputBackground,
-    overflow: 'hidden',
-  },
-  picker: {
-    height: 50,
-    width: '100%',
-    backgroundColor: 'transparent',
   },
 });
 

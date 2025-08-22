@@ -1,6 +1,5 @@
 
-
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,9 +8,12 @@ import {
   FlatList,
   TouchableOpacity,
   TextInput,
+  Alert,
+  RefreshControl,
 } from 'react-native';
 import { Colors } from '../../theme/colors'; 
-import { Ionicons } from '@expo/vector-icons'; // Assuming Expo for icons
+import { Ionicons } from '@expo/vector-icons';
+import { MissaoService } from '../../services/MissaoService';
 
 const Metrics = {
   spacingSmall: 8,
@@ -22,28 +24,69 @@ const Metrics = {
   borderWidth: 1,
 };
 
-const mockMissoes = [
-  { id: '1', nome: 'Operação Centro Seguro', dataInicio: '01/06/2025', dataTermino: '30/06/2025'},
-  { id: '2', nome: 'Operação Bairro Tranquilo', dataInicio: '15/07/2025', dataTermino: '15/08/2025'},
-  { id: '3', nome: 'Operação Verão', dataInicio: '01/12/2025', dataTermino: '28/02/2026'}
-];
+const formatDate = (dateString) => {
+  const date = new Date(dateString);
+  return date.toLocaleDateString('pt-BR');
+};
+
+const getStatusColor = (status) => {
+  switch (status) {
+    case 'planejada':
+      return Colors.textSecondary || '#757575';
+    case 'em_andamento':
+      return Colors.statusOnService || '#e59e31';
+    case 'concluida':
+      return Colors.statusAvailable || '#4CAF50';
+    case 'cancelada':
+      return Colors.statusAway || '#E53935';
+    default:
+      return Colors.textSecondary || '#757575';
+  }
+};
+
+const getStatusText = (status) => {
+  switch (status) {
+    case 'planejada':
+      return 'Planejada';
+    case 'em_andamento':
+      return 'Em Andamento';
+    case 'concluida':
+      return 'Concluída';
+    case 'cancelada':
+      return 'Cancelada';
+    default:
+      return status;
+  }
+};
 
 const MissaoItem = ({ item, onEdit, onDelete }) => (
   <View style={styles.card}>
     <View style={styles.cardContent}>
-      <Text style={styles.cardText}><Text style={styles.boldText}>Nome:</Text> {item.nome}</Text>
       <Text style={styles.cardText}>
-        <Text style={styles.boldText}>Data de Início:</Text> {item.dataInicio}
+        <Text style={styles.boldText}>Nome:</Text> {item.nome}
       </Text>
-      <Text style={styles.cardText}>
-        <Text style={styles.boldText}>Data de Término:</Text> {item.dataTermino}
+      {item.descricao && (
+        <Text style={styles.cardText}>
+          <Text style={styles.boldText}>Descrição:</Text> {item.descricao}
+        </Text>
+      )}
+      {item.local && (
+        <Text style={styles.cardText}>
+          <Text style={styles.boldText}>Local:</Text> {item.local}
+        </Text>
+      )}
+      <Text style={[styles.cardText, { color: getStatusColor(item.status) }]}>
+        <Text style={styles.boldText}>Status:</Text> {getStatusText(item.status)}
+      </Text>
+      <Text style={styles.dateText}>
+        {formatDate(item.dataInicio || item.inicio)} - {formatDate(item.dataTermino || item.termino)}
       </Text>
     </View>
     <View style={styles.cardActions}>
       <TouchableOpacity style={styles.iconButton} onPress={() => onEdit(item)}>
         <Ionicons name="pencil" size={24} color={Colors.primary} />
       </TouchableOpacity>
-      <TouchableOpacity style={styles.iconButton} onPress={() => onDelete(item.id)}>
+      <TouchableOpacity style={styles.iconButton} onPress={() => onDelete(item)}>
         <Ionicons name="trash" size={24} color={Colors.danger} />
       </TouchableOpacity>
     </View>
@@ -52,6 +95,38 @@ const MissaoItem = ({ item, onEdit, onDelete }) => (
 
 const MissaoListScreen = ({ navigation }) => {
   const [searchText, setSearchText] = useState('');
+  const [missoes, setMissoes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadMissoes = async () => {
+    try {
+      setLoading(true);
+      const data = await MissaoService.getAllMissoes();
+      setMissoes(data);
+    } catch (error) {
+      console.error('Erro ao carregar missões:', error);
+      Alert.alert('Erro', 'Não foi possível carregar a lista de missões.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadMissoes();
+    setRefreshing(false);
+  };
+
+  useEffect(() => {
+    loadMissoes();
+
+    const unsubscribe = navigation.addListener('focus', () => {
+      loadMissoes();
+    });
+
+    return unsubscribe;
+  }, [navigation]);
 
   const handleAddMissao = () => {
     navigation.navigate('CadastrarMissao');
@@ -61,14 +136,34 @@ const MissaoListScreen = ({ navigation }) => {
     navigation.navigate('CadastrarMissao', { missaoData: missao });
   };
 
-  const handleDeleteMissao = (id) => {
-    // Aqui você implementaria a lógica de deleção
-    console.log('Deletar missão:', id);
+  const handleDeleteMissao = (missao) => {
+    Alert.alert(
+      'Confirmar Exclusão',
+      `Deseja realmente excluir a missão "${missao.nome}"?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { 
+          text: 'Excluir', 
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await MissaoService.deleteMissao(missao.id);
+              loadMissoes();
+              Alert.alert('Sucesso', 'Missão excluída com sucesso!');
+            } catch (error) {
+              Alert.alert('Erro', 'Não foi possível excluir a missão.');
+            }
+          }
+        },
+      ]
+    );
   };
 
-  // Filter logic based on searchText (simple example)
-  const filteredMissoes = mockMissoes.filter(missao => 
-    missao.nome.toLowerCase().includes(searchText.toLowerCase())
+  // Filter logic based on searchText
+  const filteredMissoes = missoes.filter(missao => 
+    missao.nome.toLowerCase().includes(searchText.toLowerCase()) ||
+    (missao.descricao && missao.descricao.toLowerCase().includes(searchText.toLowerCase())) ||
+    (missao.local && missao.local.toLowerCase().includes(searchText.toLowerCase()))
   );
 
   const renderItem = ({ item }) => (
@@ -86,7 +181,7 @@ const MissaoListScreen = ({ navigation }) => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-        <Text style={styles.title}>Escala de Missões:</Text>
+        <Text style={styles.title}>Lista de Missões</Text>
 
         <View style={styles.searchContainer}>
           <View style={styles.searchBar}>
@@ -100,7 +195,7 @@ const MissaoListScreen = ({ navigation }) => {
             <Ionicons name="search" size={20} color={Colors.textHint} style={styles.searchIcon} />
           </View>
           <TouchableOpacity style={styles.addButton} onPress={handleAddMissao}>
-            <Ionicons name="add" size={30} color={Colors.buttonText} />
+            <Ionicons name="add" size={30} color={Colors.textOnPrimary || '#FFFFFF'} />
           </TouchableOpacity>
         </View>
 
@@ -109,6 +204,13 @@ const MissaoListScreen = ({ navigation }) => {
           renderItem={renderItem}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContainer}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={[Colors.primary]}
+            />
+          }
         />
       </View>
     </SafeAreaView>
@@ -157,23 +259,23 @@ const styles = StyleSheet.create({
     marginLeft: Metrics.spacingSmall,
   },
   addButton: {
-    backgroundColor: Colors.buttonBackground,
+    backgroundColor: Colors.primary,
     borderRadius: Metrics.cornerRadiusSmall,
     padding: Metrics.spacingSmall,
     marginLeft: Metrics.spacingSmall,
     justifyContent: 'center',
     alignItems: 'center',
-    height: 45, // Match search bar height
-    width: 45, // Make it square
+    height: 45,
+    width: 45,
   },
   listContainer: {
     paddingBottom: Metrics.spacingLarge,
   },
   card: {
-    backgroundColor: Colors.cardBackground,
+    backgroundColor: Colors.surface,
     borderRadius: Metrics.cornerRadiusMedium,
     borderWidth: Metrics.borderWidth,
-    borderColor: Colors.border,
+    borderColor: Colors.textHint,
     marginBottom: Metrics.spacingMedium,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -194,8 +296,8 @@ const styles = StyleSheet.create({
     lineHeight: 22, // Improve readability
   },
   boldText: {
-      fontWeight: 'bold',
-      color: Colors.textPrimary,
+    fontWeight: 'bold',
+    color: Colors.textPrimary,
   },
   dateText: {
     fontSize: 13,
@@ -203,9 +305,8 @@ const styles = StyleSheet.create({
     marginTop: Metrics.spacingSmall / 2,
   },
   iconButton: {
-    padding: Metrics.spacingSmall / 2, // Smaller padding around icons
+    padding: Metrics.spacingSmall / 2,
   },
 });
 
 export default MissaoListScreen;
-
