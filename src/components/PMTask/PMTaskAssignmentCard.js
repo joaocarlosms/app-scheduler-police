@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import { Colors } from '../../theme/colors';
 
-const PMTaskAssignmentCard = ({ pm, onSave, currentAssignment, onDisposicaoSelect }) => {
+const PMTaskAssignmentCard = ({ pm, onSave, currentAssignment, onDisposicaoSelect, viaturasDisponiveis = [], loadingViaturas = false }) => {
   const [selectedType, setSelectedType] = useState('servico');
   const [selectedVtr, setSelectedVtr] = useState('');
   const [selectedFunction, setSelectedFunction] = useState('');
@@ -20,7 +20,7 @@ const PMTaskAssignmentCard = ({ pm, onSave, currentAssignment, onDisposicaoSelec
     }
   }, [currentAssignment]);
 
-  const vtrs = ['VTR-001', 'VTR-002', 'VTR-003'];
+  const vtrs = viaturasDisponiveis.map(viatura => viatura.prefixo);
   const functions = ['Motorista', 'Comandante', 'Patrulheiro'];
 
   const handleSave = (vtr, funcao) => {
@@ -37,28 +37,38 @@ const PMTaskAssignmentCard = ({ pm, onSave, currentAssignment, onDisposicaoSelec
 
   const renderVtrOptions = () => (
     <View style={styles.optionsContainer}>
-      {vtrs.map((vtr) => (
-        <TouchableOpacity
-          key={vtr}
-          style={[
-            styles.optionButton,
-            selectedVtr === vtr && styles.optionButtonSelected,
-          ]}
-          onPress={() => {
-            setSelectedVtr(vtr);
-            if (selectedFunction) {
-              handleSave(vtr, selectedFunction);
-            }
-          }}
-        >
-          <Text style={[
-            styles.optionText,
-            selectedVtr === vtr && styles.optionTextSelected
-          ]}>
-            {vtr}
-          </Text>
-        </TouchableOpacity>
-      ))}
+      {loadingViaturas ? (
+        <View style={styles.loadingViaturas}>
+          <Text style={styles.loadingViaturasText}>Carregando viaturas...</Text>
+        </View>
+      ) : vtrs.length === 0 ? (
+        <View style={styles.noViaturas}>
+          <Text style={styles.noViaturasText}>Nenhuma viatura disponível</Text>
+        </View>
+      ) : (
+        vtrs.map((vtr) => (
+          <TouchableOpacity
+            key={vtr}
+            style={[
+              styles.optionButton,
+              selectedVtr === vtr && styles.optionButtonSelected,
+            ]}
+            onPress={() => {
+              setSelectedVtr(vtr);
+              if (selectedFunction) {
+                handleSave(vtr, selectedFunction);
+              }
+            }}
+          >
+            <Text style={[
+              styles.optionText,
+              selectedVtr === vtr && styles.optionTextSelected
+            ]}>
+              {vtr}
+            </Text>
+          </TouchableOpacity>
+        ))
+      )}
     </View>
   );
 
@@ -242,6 +252,30 @@ const styles = StyleSheet.create({
   currentAssignmentText: {
     color: '#666',
     fontSize: 14,
+  },
+  loadingViaturas: {
+    padding: 16,
+    alignItems: 'center',
+    backgroundColor: '#f8f9fa',
+    borderRadius: 8,
+  },
+  loadingViaturasText: {
+    color: '#666',
+    fontSize: 14,
+    fontStyle: 'italic',
+  },
+  noViaturas: {
+    padding: 16,
+    alignItems: 'center',
+    backgroundColor: '#fff3cd',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#ffeaa7',
+  },
+  noViaturasText: {
+    color: '#856404',
+    fontSize: 14,
+    fontWeight: '500',
   },
 });
 

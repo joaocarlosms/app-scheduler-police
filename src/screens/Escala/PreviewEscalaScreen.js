@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,10 +9,46 @@ import {
 } from 'react-native';
 import { Colors } from '../../theme/colors';
 import { Metrics } from '../../theme/dimensions';
+import { ViaturaService } from '../../services/ViaturaService';
 
 const PreviewEscalaScreen = ({ route, navigation }) => {
   const { escalaData } = route.params;
   const { data, instrucao, uniformePelotao, pmAssignments, pmDisposicaoTypes, pmsAfastados = [] } = escalaData;
+  
+  const [viaturasDisponiveis, setViaturasDisponiveis] = useState([]);
+  const [loadingViaturas, setLoadingViaturas] = useState(true);
+
+  // Carregar viaturas disponíveis para mapeamento correto
+  useEffect(() => {
+    loadViaturasDisponiveis();
+  }, []);
+
+  const loadViaturasDisponiveis = async () => {
+    try {
+      setLoadingViaturas(true);
+      console.log('🚗 Carregando viaturas para preview...');
+      
+      const todasViaturas = await ViaturaService.getAllViaturas();
+      
+      // Filtrar apenas viaturas disponíveis (não em manutenção)
+      const viaturasDisponiveis = todasViaturas.filter(viatura => {
+        return !viatura.emManutencao && viatura.status !== 'manutencao';
+      });
+      
+      console.log('✅ Viaturas carregadas para preview:', viaturasDisponiveis.length);
+      setViaturasDisponiveis(viaturasDisponiveis);
+    } catch (error) {
+      console.error('❌ Erro ao carregar viaturas para preview:', error);
+      setViaturasDisponiveis([]);
+    } finally {
+      setLoadingViaturas(false);
+    }
+  };
+
+  // Função para obter dados completos da viatura pelo prefixo
+  const getViaturaByPrefixo = (prefixo) => {
+    return viaturasDisponiveis.find(viatura => viatura.prefixo === prefixo);
+  };
 
   const formatDate = (date) => {
     const d = typeof date === 'string' ? new Date(date) : date;
@@ -37,16 +73,23 @@ const PreviewEscalaScreen = ({ route, navigation }) => {
       }
     });
 
-    return Object.entries(vtrGroups).map(([vtr, assignments], index) => (
-      <View key={vtr} style={styles.vtrGroup}>
-        <Text style={styles.vtrTitle}>#{vtr}</Text>
-        {assignments.map((assignment, idx) => (
-          <Text key={idx} style={styles.pmText}>
-            {assignment.pmPosto} {assignment.pmNome}
-          </Text>
-        ))}
-      </View>
-    ));
+    return Object.entries(vtrGroups).map(([vtrPrefixo, assignments], index) => {
+      const viaturaData = getViaturaByPrefixo(vtrPrefixo);
+      const viaturaInfo = viaturaData 
+        ? `${vtrPrefixo} (${viaturaData.placa})` 
+        : vtrPrefixo;
+
+      return (
+        <View key={vtrPrefixo} style={styles.vtrGroup}>
+          <Text style={styles.vtrTitle}>VTR #{viaturaInfo}</Text>
+          {assignments.map((assignment, idx) => (
+            <Text key={idx} style={styles.pmText}>
+              • {assignment.pmPosto} {assignment.pmNome} - {assignment.funcao}
+            </Text>
+          ))}
+        </View>
+      );
+    });
   };
 
   const renderDisposicao = () => {
@@ -387,7 +430,7 @@ const PreviewEscalaScreen = ({ route, navigation }) => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView style={styles.container}>
+      <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
           <Text style={styles.headerTitle}>RESENHA DE SERVIÇO</Text>
           <Text style={styles.subTitle}>1a CAEP - 1º PEL AEP</Text>
@@ -427,25 +470,31 @@ const PreviewEscalaScreen = ({ route, navigation }) => {
           </View>
         )}
 
-        <View style={styles.buttonContainer}>
-          <TouchableOpacity
-            style={[styles.button, styles.editButton]}
-            onPress={() => navigation.goBack()}
-          >
-            <Text style={styles.buttonText}>EDITAR</Text>
-          </TouchableOpacity>
-          
-          <TouchableOpacity
-            style={[styles.button, styles.confirmButton]}
-            onPress={() => {
-              // Aqui você pode implementar a lógica para salvar definitivamente a escala
-              navigation.navigate('Home');
-            }}
-          >
-            <Text style={styles.buttonText}>CONFIRMAR</Text>
-          </TouchableOpacity>
-        </View>
+        {loadingViaturas && (
+          <View style={styles.loadingContainer}>
+            <Text style={styles.loadingText}>Carregando informações das viaturas...</Text>
+          </View>
+        )}
       </ScrollView>
+      
+      <View style={styles.buttonContainer}>
+        <TouchableOpacity
+          style={[styles.button, styles.editButton]}
+          onPress={() => navigation.goBack()}
+        >
+          <Text style={styles.buttonText}>EDITAR</Text>
+        </TouchableOpacity>
+        
+        <TouchableOpacity
+          style={[styles.button, styles.confirmButton]}
+          onPress={() => {
+            // Aqui você pode implementar a lógica para salvar definitivamente a escala
+            navigation.navigate('Home');
+          }}
+        >
+          <Text style={styles.buttonText}>CONFIRMAR</Text>
+        </TouchableOpacity>
+      </View>
     </SafeAreaView>
   );
 };
@@ -457,7 +506,10 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
+  },
+  scrollContent: {
     padding: Metrics.spacingLarge,
+    paddingBottom: Metrics.spacingMedium, // Espaço menor no final do scroll
   },
   header: {
     alignItems: 'center',
@@ -581,13 +633,25 @@ const styles = StyleSheet.create({
   buttonContainer: {
     flexDirection: 'row',
     gap: Metrics.spacingMedium,
-    marginTop: Metrics.spacingLarge,
+    padding: Metrics.spacingLarge,
+    paddingBottom: Metrics.spacingLarge + 10, // Margem extra para garantir que não fique escondido
+    backgroundColor: Colors.background,
+    borderTopWidth: 1,
+    borderTopColor: '#ddd',
   },
   button: {
     flex: 1,
     paddingVertical: 15,
     borderRadius: 8,
     alignItems: 'center',
+    elevation: 2, // Sombra no Android
+    shadowColor: '#000', // Sombra no iOS
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
   },
   editButton: {
     backgroundColor: Colors.warning || '#ffc107',
@@ -599,6 +663,20 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  loadingContainer: {
+    backgroundColor: '#fff',
+    padding: Metrics.spacingMedium,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#ddd',
+    alignItems: 'center',
+    marginBottom: Metrics.spacingMedium,
+  },
+  loadingText: {
+    fontSize: 14,
+    color: '#666',
+    fontStyle: 'italic',
   },
 });
 

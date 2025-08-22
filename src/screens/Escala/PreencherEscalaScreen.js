@@ -15,6 +15,7 @@ import {
 import PMTaskAssignmentCard from '../../components/PMTask/PMTaskAssignmentCard';
 import { PolicialService } from '../../services/PolicialService';
 import { EscalaService } from '../../services/EscalaService';
+import { ViaturaService } from '../../services/ViaturaService';
 
 // Componente para seletor de tipo de disposição
 const DisposicaoTypeSelector = ({ pmId, selectedType, onTypeChange }) => {
@@ -206,17 +207,21 @@ const PreencherEscalaScreen = ({ navigation }) => {
   const [pmDisposicaoTypes, setPmDisposicaoTypes] = useState({}); // Novo estado para tipos de disposição
   const [pmShowingDisposicao, setPmShowingDisposicao] = useState({}); // Controla quando mostrar seletor de disposição
   const [pmsAfastados, setPmsAfastados] = useState([]); // Estado para PMs afastados
+  const [viaturasDisponiveis, setViaturasDisponiveis] = useState([]); // Estado para viaturas disponíveis
+  const [loadingViaturas, setLoadingViaturas] = useState(true); // Loading das viaturas
 
   const [pmAssignments, setPmAssignments] = useState({});
 
-  // Carregar PMs disponíveis (não afastados) do Firebase
+  // Carregar PMs disponíveis (não afastados) e viaturas disponíveis do Firebase
   useEffect(() => {
     loadPMsDisponiveis();
+    loadViaturasDisponiveis();
 
     // Listener para recarregar quando a tela ganhar foco
     const unsubscribe = navigation.addListener('focus', () => {
-      console.log('🔄 Tela de escala ganhou foco - Recarregando PMs...');
+      console.log('🔄 Tela de escala ganhou foco - Recarregando dados...');
       loadPMsDisponiveis();
+      loadViaturasDisponiveis();
     });
 
     return unsubscribe;
@@ -270,6 +275,33 @@ const PreencherEscalaScreen = ({ navigation }) => {
       Alert.alert('Erro', 'Não foi possível carregar a lista de policiais disponíveis.');
     } finally {
       setLoadingPMs(false);
+    }
+  };
+
+  const loadViaturasDisponiveis = async () => {
+    try {
+      setLoadingViaturas(true);
+      console.log('🚗 Carregando viaturas disponíveis...');
+      
+      const todasViaturas = await ViaturaService.getAllViaturas();
+      console.log('📊 Total de viaturas encontradas:', todasViaturas.length);
+      
+      // Filtrar apenas viaturas disponíveis (não em manutenção)
+      const viaturasDisponiveis = todasViaturas.filter(viatura => {
+        const isDisponivel = !viatura.emManutencao && viatura.status !== 'manutencao';
+        console.log(`🚗 ${viatura.prefixo} (${viatura.placa}) - Em Manutenção: ${viatura.emManutencao} - Status: ${viatura.status} - Disponível: ${isDisponivel}`);
+        return isDisponivel;
+      });
+      
+      console.log('✅ Viaturas disponíveis para escala:', viaturasDisponiveis.length);
+      console.log('📋 Lista viaturas disponíveis:', viaturasDisponiveis.map(v => `${v.prefixo} (${v.placa})`));
+      
+      setViaturasDisponiveis(viaturasDisponiveis);
+    } catch (error) {
+      console.error('❌ Erro ao carregar viaturas:', error);
+      Alert.alert('Erro', 'Não foi possível carregar a lista de viaturas disponíveis.');
+    } finally {
+      setLoadingViaturas(false);
     }
   };
 
@@ -493,18 +525,25 @@ const PreencherEscalaScreen = ({ navigation }) => {
             <Text style={styles.sectionTitle}>Selecionar os PMs para cada tarefa:</Text>
             <TouchableOpacity 
               style={styles.refreshButton} 
-              onPress={loadPMsDisponiveis}
-              disabled={loadingPMs}
+              onPress={() => {
+                loadPMsDisponiveis();
+                loadViaturasDisponiveis();
+              }}
+              disabled={loadingPMs || loadingViaturas}
             >
               <Text style={styles.refreshButtonText}>
-                {loadingPMs ? '⟳' : '🔄'} Atualizar
+                {loadingPMs || loadingViaturas ? '⟳' : '🔄'} Atualizar
               </Text>
             </TouchableOpacity>
           </View>
           
-          {loadingPMs ? (
+          {loadingPMs || loadingViaturas ? (
             <View style={styles.loadingContainer}>
-              <Text style={styles.loadingText}>Carregando policiais disponíveis...</Text>
+              <Text style={styles.loadingText}>
+                Carregando {loadingPMs ? 'policiais' : ''} 
+                {loadingPMs && loadingViaturas ? ' e ' : ''}
+                {loadingViaturas ? 'viaturas' : ''} disponíveis...
+              </Text>
             </View>
           ) : pmsDisponiveis.length === 0 ? (
             <View style={styles.emptyContainer}>
@@ -514,7 +553,10 @@ const PreencherEscalaScreen = ({ navigation }) => {
               </Text>
               <TouchableOpacity 
                 style={styles.refreshButton} 
-                onPress={loadPMsDisponiveis}
+                onPress={() => {
+                  loadPMsDisponiveis();
+                  loadViaturasDisponiveis();
+                }}
               >
                 <Text style={styles.refreshButtonText}>Atualizar Lista</Text>
               </TouchableOpacity>
@@ -553,6 +595,8 @@ const PreencherEscalaScreen = ({ navigation }) => {
                         onSave={handleSaveAssignment}
                         onDisposicaoSelect={handleDisposicaoSelect}
                         currentAssignment={pmAssignments[pm.id]}
+                        viaturasDisponiveis={viaturasDisponiveis}
+                        loadingViaturas={loadingViaturas}
                       />
                       
                       {/* Seletor de tipo de disposição se PM selecionou À Disposição */}
